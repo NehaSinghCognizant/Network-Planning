@@ -1,0 +1,8 @@
+fg_sku,rm_sku,qty_required
+fg_comp_polypro_black,rm_poly_resin_base,1.8
+fg_comp_polypro_black,rm_carbon_black_pigment,0.4
+fg_comp_nylon_uv,rm_nylon_base_pellet,1.5
+fg_comp_nylon_uv,rm_uv_stabilizer,0.3
+fg_color_masterbatch_red,rm_carrier_resin,1.2
+fg_color_masterbatch_red,rm_red_pigment_conc,0.6
+fg_additive_antistatic,rm_base_polymer,1.4

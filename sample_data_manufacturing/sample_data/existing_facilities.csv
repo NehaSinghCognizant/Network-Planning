@@ -1,0 +1,13 @@
+node_name,latitude,longitude,throughput_capacity_daily,fixed_cost_annual,variable_cost_per_unit,closure_cost,closable,max_storage_m3,node_type
+Mfg_Gaggenau_DE,48.802,8.324,375,1450000,12.5,850000,yes,3750,rdc
+Mfg_Saint_Etienne_FR,45.434,4.39,220,1380000,13.0,920000,yes,2200,rdc
+Mfg_Monza_IT,45.584,9.274,195,1320000,14.0,780000,yes,1950,rdc
+Mfg_Barcelona_ES,41.389,2.159,140,1150000,11.5,650000,yes,1400,rdc
+Mfg_Manchester_UK,53.483,-2.244,140,1280000,15.0,700000,yes,1400,rdc
+Mfg_Plon_PL,54.157,10.424,280,980000,10.0,550000,yes,2800,rdc
+Mfg_Linz_AT,48.306,14.286,305,1100000,13.5,620000,yes,3050,rdc
+Mfg_Brno_CZ,49.195,16.608,355,870000,9.5,480000,yes,3550,rdc
+Supplier_Rotterdam_NL,51.924,4.478,610,950000,3.5,0,no,6100,cdc
+Supplier_Ludwigshafen_DE,49.488,8.466,1780,1050000,3.2,0,no,17800,cdc
+Supplier_Antwerp_BE,51.219,4.402,455,880000,3.8,0,no,4550,cdc
+Supplier_Lyon_FR,45.764,4.836,995,780000,4.0,0,no,9950,cdc

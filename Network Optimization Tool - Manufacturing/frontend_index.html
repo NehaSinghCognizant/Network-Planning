@@ -1,0 +1,3223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>NetOpt — Supply Chain Network Optimization</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --primary:#0056D2;--primary-lt:#E8F0FD;--primary-dk:#003DA0;
+  --surface:#FFFFFF;--bg:#F4F6F9;--border:#E2E6ED;
+  --text:#1A1D23;--muted:#6B7280;
+  --success:#0D9E6E;--success-lt:#E6F7F2;
+  --warning:#D97706;--warning-lt:#FEF3C7;
+  --danger:#DC2626;--danger-lt:#FEE2E2;
+  --amber:#F59E0B;--amber-lt:#FFFBEB;
+  --radius:12px;--radius-sm:8px;
+}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);font-size:14px;line-height:1.5;min-height:100vh;}
+
+header{background:var(--surface);border-bottom:1px solid var(--border);padding:0 24px;height:52px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:1000;}
+.logo{font-size:16px;font-weight:600;color:var(--primary);letter-spacing:-0.3px;}
+.logo-sub{font-size:11px;color:var(--muted);font-weight:400;margin-left:8px;}
+.tab-bar{display:flex;gap:2px;background:var(--bg);padding:3px;border-radius:var(--radius-sm);border:1px solid var(--border);}
+.tab-btn{padding:5px 16px;border:none;border-radius:6px;background:transparent;color:var(--muted);font-family:'Inter',sans-serif;font-size:12px;font-weight:500;cursor:pointer;transition:all 0.15s;white-space:nowrap;}
+.tab-btn.active{background:var(--surface);color:var(--primary);box-shadow:0 1px 3px rgba(0,0,0,0.08);}
+
+.tab-panel{display:none;}
+.tab-panel.active{display:flex;height:calc(100vh - 52px);}
+
+.sidebar{width:288px;min-width:288px;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto;}
+.sidebar-inner{padding:14px;display:flex;flex-direction:column;gap:12px;}
+.section-title{font-size:10px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:0.8px;}
+
+.upload-row{display:flex;align-items:center;gap:8px;padding:7px 9px;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;position:relative;transition:border-color 0.15s,background 0.15s;}
+.upload-row:hover{border-color:var(--primary);background:var(--primary-lt);}
+.upload-row.uploaded{border-color:var(--success);background:var(--success-lt);}
+.upload-row input[type="file"]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;}
+.up-icon{width:24px;height:24px;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0;}
+.up-info{flex:1;min-width:0;}
+.up-label{font-size:11px;font-weight:500;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.up-hint{font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px;}
+.up-tag{font-size:9px;font-weight:600;padding:1px 5px;border-radius:3px;flex-shrink:0;}
+.up-tag.req{background:var(--danger-lt);color:var(--danger);}
+.up-tag.opt{background:#F3F4F6;color:var(--muted);}
+.up-check{font-size:11px;color:var(--success);font-weight:600;flex-shrink:0;display:none;}
+.upload-row.uploaded .up-check{display:block;}
+.upload-row.uploaded .up-tag{display:none;}
+
+.rc-badge{display:none;margin-top:4px;padding:3px 8px;border-radius:4px;font-size:10px;font-weight:500;background:var(--primary-lt);color:var(--primary);border:1px solid #BFDBFE;}
+.rc-badge.show{display:inline-block;}
+
+.form-group{display:flex;flex-direction:column;gap:4px;}
+.form-label{font-size:11px;font-weight:500;color:var(--text);}
+.form-input{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:7px 10px;color:var(--text);font-family:'Inter',sans-serif;font-size:12px;width:100%;transition:border-color 0.15s,box-shadow 0.15s;}
+.form-input:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px rgba(0,86,210,0.1);}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.form-hint{font-size:10px;color:var(--muted);}
+
+.run-btn{width:100%;padding:9px;border:none;border-radius:var(--radius-sm);background:var(--primary);color:#fff;font-family:'Inter',sans-serif;font-size:12px;font-weight:600;cursor:pointer;}
+.run-btn:hover{background:var(--primary-dk);}
+.run-btn:disabled{background:#C5CDD8;cursor:not-allowed;}
+
+.divider{height:1px;background:var(--border);}
+.alert{display:none;padding:8px 10px;border-radius:var(--radius-sm);font-size:11px;line-height:1.5;}
+.alert.show{display:block;}
+.alert-danger{background:var(--danger-lt);color:var(--danger);border:1px solid #FCA5A5;}
+.alert-warning{background:var(--warning-lt);color:var(--warning);border:1px solid #FCD34D;}
+.spinner-row{display:none;align-items:center;gap:7px;}
+.spinner-row.show{display:flex;}
+.spinner{width:13px;height:13px;border:2px solid var(--border);border-top-color:var(--primary);border-radius:50%;animation:spin 0.65s linear infinite;flex-shrink:0;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.spinner-txt{font-size:11px;color:var(--muted);}
+
+.mode-btn{flex:1;padding:6px 0;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--muted);font-family:'Inter',sans-serif;font-size:11px;font-weight:500;cursor:pointer;}
+.mode-btn.active{background:var(--primary);color:#fff;border-color:var(--primary);}
+
+.map-panel{flex:1;display:flex;flex-direction:column;overflow:hidden;position:relative;}
+#map-baseline,#map-cog,#map-network{flex:1;min-height:0;position:relative;}
+
+.map-overlay{position:absolute;top:10px;right:10px;z-index:999;display:flex;align-items:center;gap:8px;}
+.map-select{padding:5px 28px 5px 10px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);font-size:11px;font-weight:500;font-family:'Inter',sans-serif;cursor:pointer;appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%236B7280'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 8px center;}
+
+.map-legend{position:absolute;bottom:22px;left:10px;z-index:999;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:8px 11px;font-size:11px;color:var(--muted);box-shadow:0 2px 8px rgba(0,0,0,0.08);display:none;}
+.legend-row{display:flex;align-items:center;gap:6px;margin-bottom:4px;}
+.legend-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+.legend-sq{width:8px;height:8px;border-radius:2px;flex-shrink:0;}
+.legend-line{width:16px;height:2px;flex-shrink:0;border-radius:1px;}
+
+.results-btn-wrap{display:none;padding:10px 14px;border-top:1px solid var(--border);background:var(--surface);flex-shrink:0;}
+.results-btn{width:100%;padding:8px;border:1px solid var(--primary);border-radius:var(--radius-sm);background:var(--primary-lt);color:var(--primary);font-family:'Inter',sans-serif;font-size:12px;font-weight:600;cursor:pointer;}
+.results-btn:hover{background:var(--primary);color:#fff;}
+
+::-webkit-scrollbar{width:4px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+
+/* Toggle Switch for Simulation Tab */
+.switch { position: relative; display: inline-block; width: 32px; height: 18px; flex-shrink: 0; }
+.switch input { opacity: 0; width: 0; height: 0; }
+.slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #CBD5E1; transition: .2s; border-radius: 18px; }
+.slider:before { position: absolute; content: ""; height: 14px; width: 14px; left: 2px; bottom: 2px; background-color: white; transition: .2s; border-radius: 50%; }
+input:checked + .slider { background-color: var(--success); }
+input:checked + .slider:before { transform: translateX(14px); }
+
+/* Collapsible sections */
+.collapsible-toggle{cursor:pointer;user-select:none;}
+.collapsible-toggle .chevron{display:inline-block;transition:transform 0.2s;font-size:10px;margin-left:4px;}
+.collapsible-toggle.collapsed .chevron{transform:rotate(-90deg);}
+.collapsible-toggle.collapsed{margin-bottom:0 !important;}
+.collapsible-body{transition:max-height 0.3s ease,opacity 0.2s,margin 0.2s;overflow:hidden;overflow-x:auto;}
+.collapsible-body.collapsed{max-height:0 !important;opacity:0;margin:0 !important;padding:0 !important;gap:0 !important;overflow:hidden;}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <span class="logo">NetOpt</span>
+    <span class="logo-sub">Supply Chain Network Optimization</span>
+  </div>
+  <div class="tab-bar">
+    <button class="tab-btn active" onclick="switchTab('baseline',this)">Baseline</button>
+    <button class="tab-btn"        onclick="switchTab('cog',     this)">GFA</button>
+    <button class="tab-btn"        onclick="switchTab('network', this)">Network Optimization</button>
+    <button class="tab-btn"        onclick="switchTab('simulation', this)">Simulation</button>
+  </div>
+  <div style="width:90px;"></div>
+</header>
+
+
+<div class="tab-panel active" id="tab-baseline">
+
+  <div class="sidebar">
+    <div class="sidebar-inner">
+
+      <div>
+        <div class="section-title collapsible-toggle" style="margin-bottom:6px;" onclick="this.classList.toggle('collapsed');this.nextElementSibling.classList.toggle('collapsed');">Data Files <span id="bl-file-count" style="font-size:9px;color:var(--success);font-weight:700;margin-left:4px;"></span><span class="chevron">▼</span></div>
+        <div class="collapsible-body" style="display:flex;flex-direction:column;gap:5px;max-height:600px;">
+
+          <div class="upload-row" id="bl-order-zone">
+            <input type="file" id="bl-order-file" accept=".csv,.xlsx,.xls"/>
+            <div class="up-icon" style="background:#EFF6FF;">📋</div>
+            <div class="up-info">
+              <div class="up-label">Order Data</div>
+              <div class="up-hint">order_id · zone · weight_kg · source_dc</div>
+            </div>
+            <span class="up-tag req">Required</span>
+            <span class="up-check">✓</span>
+          </div>
+
+          <div class="upload-row" id="bl-existing-zone">
+            <input type="file" id="bl-existing-file" accept=".csv,.xlsx,.xls"/>
+            <div class="up-icon" style="background:var(--amber-lt);">🏭</div>
+            <div class="up-info">
+              <div class="up-label">Existing Facilities</div>
+              <div class="up-hint">node_name · throughput_capacity_daily · fixed_cost_annual</div>
+            </div>
+            <span class="up-tag req">Required</span>
+            <span class="up-check">✓</span>
+          </div>
+
+          <div>
+            <div class="upload-row" id="bl-rate-zone">
+              <input type="file" id="bl-rate-file" accept=".csv,.xlsx,.xls"/>
+              <div class="up-icon" style="background:#F0FDF4;">📊</div>
+              <div class="up-info">
+                <div class="up-label">Freight Rate Card</div>
+                <div class="up-hint">origin_dc · destination_zone · rate_per_kg</div>
+              </div>
+              <span class="up-tag req">Required</span>
+              <span class="up-check">✓</span>
+            </div>
+            <div class="rc-badge" id="bl-rc-badge"></div>
+          </div>
+
+          <div class="upload-row" id="bl-bom-zone">
+            <input type="file" id="bl-bom-file" accept=".csv,.xlsx,.xls"/>
+            <div class="up-icon" style="background:#FFF7ED;">🔩</div>
+            <div class="up-info">
+              <div class="up-label">BOM File (optional)</div>
+              <div class="up-hint">fg_sku · rm_sku · qty_required</div>
+            </div>
+            <span class="up-tag">Optional</span>
+            <span class="up-check">✓</span>
+          </div>
+
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="spinner-row" id="bl-spinner">
+        <div class="spinner"></div>
+        <span class="spinner-txt">Computing baseline…</span>
+      </div>
+      <button class="run-btn" id="bl-run-btn" onclick="runBaseline()">
+        Run Baseline
+      </button>
+
+      <div class="divider"></div>
+
+      <div class="section-title" style="margin-bottom:8px;">Optimize Flow Parameters</div>
+
+      <div class="form-group" id="bl-of-params" style="margin-bottom:8px;">
+        <label class="form-label">Max Transit Days</label>
+        <input class="form-input" type="number" id="bl-transit-days"
+               min="1" max="30" step="0.5" value="3"
+               oninput="renderServiceLevel()"/>
+      </div>
+
+      <div class="form-group" style="margin-bottom:8px;">
+        <label class="form-label">SLA Target %</label>
+        <input class="form-input" type="number" id="bl-sla-target"
+               min="50" max="100" step="1" value="95"
+               oninput="renderServiceLevel()"/>
+      </div>
+
+      <div class="form-group" style="margin-bottom:8px;">
+        <label class="form-label">Max Facility Utilization %</label>
+        <input class="form-input" type="number" id="bl-max-util"
+               min="10" max="100" step="5" value="85"/>
+      </div>
+
+      <div class="spinner-row" id="bl-of-spinner">
+        <div class="spinner"></div>
+        <span class="spinner-txt">Optimizing flow…</span>
+      </div>
+      <button class="run-btn" id="bl-of-run-btn"
+              style="background:var(--success);"
+              onclick="runOptimizeFlow()">
+        Optimize Flow
+      </button>
+
+      <div class="alert alert-danger" id="bl-alert"></div>
+      <div id="bl-warnings" style="margin-top:6px;"></div>
+
+    </div>
+  </div>
+
+  <div class="map-panel">
+    <div class="map-overlay" id="bl-overlay" style="display:none;">
+      <select class="map-select" id="bl-view-select" onchange="onBaselineViewChange(this.value)">
+        <option value="full">Full Network</option>
+        <option value="dcs">DCs Only</option>
+        <option value="customers">Customers Only</option>
+      </select>
+    </div>
+
+    <div id="map-baseline" style="flex:1;min-height:0;position:relative;">
+      <div class="map-legend" id="bl-legend">
+        <div id="bl-legend-zone" class="legend-row">
+          <div class="legend-dot" style="background:#3B82F6;"></div>
+          <span>Customer Zone</span>
+        </div>
+        <div id="bl-legend-dc" class="legend-row">
+          <div class="legend-sq" style="background:#7C3AED;border-radius:3px;"></div>
+          <span>Supplier (Existing)</span>
+        </div>
+        <div class="legend-row">
+          <div class="legend-sq" style="background:var(--amber);border-radius:3px;"></div>
+          <span>Mfg Site (Existing)</span>
+        </div>
+        <div id="bl-legend-arc" class="legend-row">
+          <div class="legend-line" style="background:#64748B;"></div>
+          <span>Outbound Flow (Road)</span>
+        </div>
+        <div id="bl-legend-arc-air" class="legend-row">
+          <div class="legend-line" style="background:#2563EB;"></div>
+          <span>Outbound Flow (Air)</span>
+        </div>
+        <div class="legend-row">
+          <div class="legend-line" style="background:transparent;border-top:2px dashed #7C3AED;height:0;margin-top:6px;"></div>
+          <span>Replenishment Flow</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="bl-right-panel"
+       style="width:300px;min-width:300px;background:var(--surface);
+              border-left:1px solid var(--border);display:flex;
+              flex-direction:column;overflow:hidden;">
+
+    <div style="display:flex;border-bottom:1px solid var(--border);flex-shrink:0;">
+      <button id="bl-tab-baseline" onclick="switchResultTab('baseline')"
+              style="flex:1;padding:9px 6px;border:none;background:var(--surface);
+                     font-family:'Inter',sans-serif;font-size:11px;font-weight:600;
+                     color:var(--primary);cursor:pointer;border-bottom:2px solid var(--primary);
+                     margin-bottom:-1px;">
+        Baseline
+      </button>
+      <button id="bl-tab-optimized" onclick="switchResultTab('optimized')"
+              style="flex:1;padding:9px 6px;border:none;background:var(--surface);
+                     font-family:'Inter',sans-serif;font-size:11px;font-weight:500;
+                     color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;
+                     margin-bottom:-1px;">
+        Optimized Flow
+      </button>
+    </div>
+
+    <div id="bl-empty-state"
+         style="flex:1;display:flex;flex-direction:column;align-items:center;
+                justify-content:center;gap:8px;padding:24px;color:var(--muted);">
+      <div style="font-size:28px;opacity:0.3;">📊</div>
+      <div style="font-size:12px;text-align:center;line-height:1.6;">
+        Run Baseline or Optimize Flow to see results here
+      </div>
+    </div>
+
+    <div id="bl-results-panel" style="display:none;flex:1;overflow-y:auto;">
+      <div style="padding:14px;display:flex;flex-direction:column;gap:14px;">
+
+        <div id="bl-mode-label" style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.8px;color:var(--muted);"></div>
+
+        <!-- NETWORK TOPOLOGY (moved to top) -->
+        <div>
+          <div class="section-title" style="margin-bottom:6px;">Network</div>
+          <div style="display:flex;gap:8px;">
+            <div style="flex:1;background:#F5F3FF;border:1px solid #DDD6FE;border-radius:var(--radius-sm);padding:8px 10px;text-align:center;">
+              <div style="font-size:18px;font-weight:600;color:#7C3AED;" id="bl-r-cdc-count">—</div>
+              <div style="font-size:9px;color:#7C3AED;margin-top:2px;">Suppliers</div>
+            </div>
+            <div style="flex:1;background:var(--amber-lt);border:1px solid #FDE68A;border-radius:var(--radius-sm);padding:8px 10px;text-align:center;">
+              <div style="font-size:18px;font-weight:600;color:var(--amber);" id="bl-r-rdc-count">—</div>
+              <div style="font-size:9px;color:var(--amber);margin-top:2px;">Mfg Sites</div>
+            </div>
+            <div style="flex:1;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:8px 10px;text-align:center;">
+              <div style="font-size:18px;font-weight:600;" id="bl-r-zone-count">—</div>
+              <div style="font-size:9px;color:var(--muted);margin-top:2px;">Demand Zones</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- COST SUMMARY -->
+        <div>
+          <div class="section-title" style="margin-bottom:8px;">Total Annualized Cost</div>
+          <div style="background:var(--primary-lt);border:1px solid #BFDBFE;border-radius:var(--radius-sm);padding:12px 14px;">
+            <div style="font-size:22px;font-weight:600;color:var(--primary);letter-spacing:-0.5px;" id="bl-r-total-cost">—</div>
+            <div style="font-size:10px;color:var(--muted);margin-top:3px;" id="bl-r-cpo">—</div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:4px;margin-top:8px;">
+            <div style="display:flex;justify-content:space-between;">
+              <span style="font-size:11px;color:var(--muted);">Transport</span>
+              <span style="font-size:11px;font-weight:500;" id="bl-r-transport">—</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;">
+              <span style="font-size:11px;color:var(--muted);">Processing Cost</span>
+              <span style="font-size:11px;font-weight:500;" id="bl-r-handling">—</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;">
+              <span style="font-size:11px;color:var(--muted);">Fixed Facility</span>
+              <span style="font-size:11px;font-weight:500;" id="bl-r-fixed">—</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- FACILITY UTILIZATION -->
+        <div>
+          <div class="section-title" style="margin-bottom:6px;">Facility Utilization</div>
+          <div id="bl-r-util-list" style="display:flex;flex-direction:column;gap:5px;"></div>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- SERVICE LEVEL -->
+        <div>
+          <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px;">
+            <div class="section-title" style="margin:0;">Service Level</div>
+            <span id="bl-sl-target-summary" style="font-size:10px;color:var(--muted);">SLA: 3d / 95%</span>
+          </div>
+          <div id="bl-sl-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- MODE MIX -->
+        <div>
+          <div class="section-title" style="margin-bottom:6px;">Mode Mix</div>
+          <div id="bl-r-mode-mix">
+            <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+              <span style="font-size:11px;color:var(--muted);">Road <span style="font-weight:600;color:var(--text);" id="bl-r-road-pct">—</span></span>
+              <span style="font-size:11px;color:var(--muted);">Air <span style="font-weight:600;color:#2563EB;" id="bl-r-air-pct">—</span></span>
+            </div>
+            <div style="height:6px;background:var(--border);border-radius:3px;overflow:hidden;display:flex;">
+              <div id="bl-r-road-bar" style="height:100%;background:#64748B;border-radius:3px 0 0 3px;"></div>
+              <div id="bl-r-air-bar" style="height:100%;background:#2563EB;border-radius:0 3px 3px 0;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- FLOW PATH TABLE (optimized flow only) -->
+        <div id="bl-r-flow-section" style="display:none;">
+          <div class="divider"></div>
+          <div>
+            <div class="section-title collapsible-toggle" style="margin-bottom:6px;" onclick="this.classList.toggle('collapsed');this.nextElementSibling.classList.toggle('collapsed');">Flow Path Changes vs Baseline <span class="chevron">▼</span></div>
+            <div class="collapsible-body" style="max-height:300px;overflow-y:auto;overflow-x:auto;">
+              <div id="bl-r-flow-table"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="bl-results-wrap" style="display:none;padding:12px 14px;border-top:1px solid var(--border);background:var(--surface);flex-shrink:0;">
+      <button class="results-btn" onclick="openBaselineResults()">View Full Results →</button>
+    </div>
+
+  </div>
+</div>
+
+
+<div class="tab-panel" id="tab-cog">
+  <div class="sidebar">
+    <div class="sidebar-inner">
+      <div>
+        <div class="section-title collapsible-toggle" style="margin-bottom:6px;" onclick="this.classList.toggle('collapsed');this.nextElementSibling.classList.toggle('collapsed');">Data Files <span id="cog-file-count" style="font-size:9px;color:var(--success);font-weight:700;margin-left:4px;"></span><span class="chevron">▼</span></div>
+        <div class="collapsible-body" style="display:flex;flex-direction:column;gap:5px;max-height:600px;">
+        <div class="upload-row" id="cog-order-zone">
+          <input type="file" id="cog-order-file" accept=".csv,.xlsx,.xls"/>
+          <div class="up-icon" style="background:#EFF6FF;">📋</div>
+          <div class="up-info">
+            <div class="up-label">Order Data</div>
+            <div class="up-hint">order_id · destination · zone · qty · lat · lon</div>
+          </div>
+          <span class="up-tag req">Required</span>
+          <span class="up-check">✓</span>
+        </div>
+        <div class="upload-row" id="cog-meta-zone" style="margin-top:6px;">
+          <input type="file" id="cog-meta-file" accept=".csv,.xlsx,.xls"/>
+          <div class="up-icon" style="background:#F0FDF4;">📈</div>
+          <div class="up-info">
+            <div class="up-label">Zone Growth (optional)</div>
+            <div class="up-hint">zone · annual_demand_growth_pct</div>
+          </div>
+          <span class="up-tag opt">Optional</span>
+          <span class="up-check">✓</span>
+        </div>
+        </div>
+      </div>
+      <div class="divider"></div>
+      <div>
+        <div class="section-title" style="margin-bottom:8px;">Parameters</div>
+        <div style="display:flex;gap:6px;margin-bottom:10px;">
+          <button class="mode-btn active" id="cog-mode-fixed" onclick="setCogMode('fixed')">Fixed K</button>
+          <button class="mode-btn" id="cog-mode-range" onclick="setCogMode('range')">Range</button>
+        </div>
+        <div id="cog-fixed-panel">
+          <div class="form-group">
+            <label class="form-label">Number of Facilities (K)</label>
+            <input class="form-input" type="number" id="cog-k" min="1" value="3"/>
+          </div>
+        </div>
+        <div id="cog-range-panel" style="display:none;">
+          <div style="display:flex;gap:8px;">
+            <div class="form-group" style="flex:1;">
+              <label class="form-label">Min Facilities</label>
+              <input class="form-input" type="number" id="cog-k-min" min="1" value="2"/>
+            </div>
+            <div class="form-group" style="flex:1;">
+              <label class="form-label">Max Facilities</label>
+              <input class="form-input" type="number" id="cog-k-max" min="1" value="6"/>
+            </div>
+          </div>
+        </div>
+        <div class="form-group" style="margin-top:8px;">
+          <label class="form-label">Planning Horizon (years)</label>
+          <input class="form-input" type="number" id="cog-horizon" min="1" max="20" step="1" value="5"/>
+        </div>
+      </div>
+      <div class="spinner-row" id="cog-spinner">
+        <div class="spinner"></div>
+        <span class="spinner-txt">Running CoG optimization…</span>
+      </div>
+      <button class="run-btn" id="cog-run-btn" onclick="runCog()">Run GFA Optimization</button>
+      <div class="alert alert-danger" id="cog-alert"></div>
+    </div>
+  </div>
+
+  <div class="map-panel">
+    <div id="map-cog" style="flex:1;min-height:0;position:relative;">
+      <div class="map-legend" id="cog-legend" style="display:none;">
+        <div class="legend-row">
+          <div class="legend-dot" style="background:#3B82F6;"></div>
+          <span>Customer Zone</span>
+        </div>
+        <div class="legend-row">
+          <div class="legend-sq" style="background:var(--success);border-radius:3px;"></div>
+          <span>Optimal Facility (GFA)</span>
+        </div>
+        <div class="legend-row">
+          <div class="legend-line" style="background:#64748B;"></div>
+          <span>Assignment Flow</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="cog-right-panel" style="width:300px;min-width:300px;background:var(--surface);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;">
+    <div id="cog-empty-state" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:24px;color:var(--muted);">
+      <div style="font-size:28px;opacity:0.3;">📍</div>
+      <div style="font-size:12px;text-align:center;line-height:1.6;">Upload order data and run CoG to see optimal facility locations here</div>
+    </div>
+    <div id="cog-results-panel" style="display:none;flex:1;overflow-y:auto;">
+      <div style="padding:14px;display:flex;flex-direction:column;gap:14px;">
+        <div>
+          <div class="section-title" style="margin-bottom:8px;">Optimal Facility Locations</div>
+          <div id="cog-r-locations" style="display:flex;flex-direction:column;gap:6px;"></div>
+        </div>
+        <div class="divider"></div>
+        <div>
+          <div class="section-title" style="margin-bottom:8px;">Total Weighted Distance</div>
+          <div style="background:var(--primary-lt);border:1px solid #BFDBFE;border-radius:var(--radius-sm);padding:12px 14px;">
+            <div style="font-size:22px;font-weight:600;color:var(--primary);letter-spacing:-0.5px;" id="cog-r-wtd-dist">—</div>
+            <div style="font-size:10px;color:var(--muted);margin-top:3px;">demand × distance, summed across all cities</div>
+            <div style="font-size:10px;color:var(--success);margin-top:6px;font-weight:500;" id="cog-r-improvement"></div>
+          </div>
+        </div>
+        <div id="cog-r-elbow-wrap" style="display:none;">
+          <div class="divider"></div>
+          <div class="section-title" style="margin-bottom:8px;">Elbow Curve</div>
+          <div style="background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 12px;">
+            <div style="font-size:11px;color:var(--text);margin-bottom:10px;" id="cog-r-elbow-rec"></div>
+            <div id="cog-r-elbow-chart" style="display:flex;align-items:flex-end;gap:4px;height:80px;"></div>
+            <div id="cog-r-elbow-labels" style="display:flex;gap:4px;margin-top:4px;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<div class="tab-panel" id="tab-network">
+
+  <div class="sidebar">
+    <div class="sidebar-inner">
+
+      <div>
+        <div class="section-title collapsible-toggle" style="margin-bottom:6px;" onclick="this.classList.toggle('collapsed');this.nextElementSibling.classList.toggle('collapsed');">Data Files <span id="nd-file-count" style="font-size:9px;color:var(--success);font-weight:700;margin-left:4px;"></span><span class="chevron">▼</span></div>
+        <div class="collapsible-body" style="display:flex;flex-direction:column;gap:5px;max-height:600px;">
+
+          <div class="upload-row" id="nd-order-zone">
+            <input type="file" id="nd-order-file" accept=".csv,.xlsx,.xls"/>
+            <div class="up-icon" style="background:#EFF6FF;">📋</div>
+            <div class="up-info">
+              <div class="up-label">Order Data</div>
+              <div class="up-hint">order_id · destination · zone · qty · weight_kg</div>
+            </div>
+            <span class="up-tag req">Required</span>
+            <span class="up-check">✓</span>
+          </div>
+
+          <div class="upload-row" id="nd-existing-zone">
+            <input type="file" id="nd-existing-file" accept=".csv,.xlsx,.xls"/>
+            <div class="up-icon" style="background:#FFFBEB;">🏭</div>
+            <div class="up-info">
+              <div class="up-label">Existing Facilities</div>
+              <div class="up-hint">node_name · fixed_cost_annual · closure_cost · closable</div>
+            </div>
+            <span class="up-tag req">Required</span>
+            <span class="up-check">✓</span>
+          </div>
+
+          <div class="upload-row" id="nd-candidate-zone">
+            <input type="file" id="nd-candidate-file" accept=".csv,.xlsx,.xls"/>
+            <div class="up-icon" style="background:#F0FDF4;">📍</div>
+            <div class="up-info">
+              <div class="up-label">Candidate Facilities</div>
+              <div class="up-hint">node_name · fixed_cost_annual · opening_cost</div>
+            </div>
+            <span class="up-tag req">Required</span>
+            <span class="up-check">✓</span>
+          </div>
+
+          <div class="upload-row" id="nd-rate-zone">
+            <input type="file" id="nd-rate-file" accept=".csv,.xlsx,.xls"/>
+            <div class="up-icon" style="background:#FDF4FF;">💳</div>
+            <div class="up-info">
+              <div class="up-label">Rate Card</div>
+              <div class="up-hint">origin_dc · destination_zone · rate_per_kg</div>
+            </div>
+            <span class="up-tag req">Required</span>
+            <span class="up-check">✓</span>
+          </div>
+
+          <div class="upload-row" id="nd-meta-zone">
+            <input type="file" id="nd-meta-file" accept=".csv,.xlsx,.xls"/>
+            <div class="up-icon" style="background:#F0FDF4;">📈</div>
+            <div class="up-info">
+              <div class="up-label">Zone Growth Rates</div>
+              <div class="up-hint">zone · annual_demand_growth_pct</div>
+            </div>
+            <span class="up-tag opt">Optional</span>
+            <span class="up-check">✓</span>
+          </div>
+
+          <div class="upload-row" id="nd-flexe-zone">
+            <input type="file" id="nd-flexe-file" accept=".csv,.xlsx,.xls"/>
+            <div class="up-icon" style="background:#F0FDFA;">◇</div>
+            <div class="up-info">
+              <div class="up-label">Flexe / 3PL Nodes</div>
+              <div class="up-hint">node_name · max_storage_m3 · rate_per_m3_per_day</div>
+            </div>
+            <span class="up-tag opt">Optional</span>
+            <span class="up-check">✓</span>
+          </div>
+
+          <div class="upload-row" id="nd-bom-zone">
+            <input type="file" id="nd-bom-file" accept=".csv,.xlsx,.xls"/>
+            <div class="up-icon" style="background:#FFF7ED;">🔩</div>
+            <div class="up-info">
+              <div class="up-label">BOM File (optional)</div>
+              <div class="up-hint">fg_sku · rm_sku · qty_required</div>
+            </div>
+            <span class="up-tag opt">Optional</span>
+            <span class="up-check">✓</span>
+          </div>
+
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div>
+        <div class="section-title" style="margin-bottom:8px;">Parameters</div>
+
+        <div class="form-group" style="margin-bottom:8px;">
+          <label class="form-label">Max Transit Days</label>
+          <input class="form-input" type="number" id="nd-transit-days" min="1" max="10" step="0.5" value="3"/>
+          <div class="form-hint">SLA threshold for transit time</div>
+        </div>
+
+        <div class="form-group" style="margin-bottom:8px;">
+          <label class="form-label">SLA Target %</label>
+          <input class="form-input" type="number" id="nd-sla-target" min="50" max="100" step="1" value="95"/>
+          <div class="form-hint">Min % of demand within transit SLA</div>
+        </div>
+
+        <div class="form-group" style="margin-bottom:8px;">
+          <label class="form-label">Planning Horizon (years)</label>
+          <input class="form-input" type="number" id="nd-horizon" min="1" max="10" step="1" value="5"/>
+        </div>
+
+        <div class="form-group" style="margin-bottom:8px;">
+          <label class="form-label">Facility Economic Life (years)</label>
+          <input class="form-input" type="number" id="nd-economic-life" min="1" max="50" step="1" value="15"/>
+        </div>
+
+        <div class="form-group" style="margin-bottom:8px;">
+          <label class="form-label">Max Facility Utilization %</label>
+          <input class="form-input" type="number" id="nd-max-util" min="10" max="100" step="5" value="85"/>
+        </div>
+
+        <div class="divider" style="margin:6px 0;"></div>
+
+        <div class="form-label" style="margin-bottom:5px;">New Facilities to Open</div>
+        <div style="display:flex;gap:6px;margin-bottom:8px;">
+          <button class="mode-btn active" id="nd-mode-fixed" onclick="setNdMode('fixed')">Fixed</button>
+          <button class="mode-btn" id="nd-mode-range" onclick="setNdMode('range')">Range</button>
+        </div>
+
+        <div id="nd-fixed-panel">
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">New Suppliers</label>
+              <input class="form-input" type="number" id="nd-fixed-new-cdc" min="0" max="20" value="1"/>
+            </div>
+            <div class="form-group">
+              <label class="form-label">New Mfg Sites</label>
+              <input class="form-input" type="number" id="nd-fixed-new-rdc" min="0" max="20" value="2"/>
+            </div>
+          </div>
+          <div class="form-hint" style="margin-top:4px;">Opens exactly this many candidates of each type.</div>
+        </div>
+
+        <div id="nd-range-panel" style="display:none;">
+          <div class="form-row" style="margin-bottom: 6px;">
+            <div class="form-group">
+              <label class="form-label">Min Suppliers</label>
+              <input class="form-input" type="number" id="nd-min-new-cdc" min="0" max="20" value="0"/>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Max Suppliers</label>
+              <input class="form-input" type="number" id="nd-max-new-cdc" min="0" max="20" value="2"/>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Min Mfg Sites</label>
+              <input class="form-input" type="number" id="nd-min-new-rdc" min="0" max="20" value="0"/>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Max Mfg Sites</label>
+              <input class="form-input" type="number" id="nd-max-new-rdc" min="0" max="20" value="3"/>
+            </div>
+          </div>
+          <div class="form-hint" style="margin-top:4px;">Optimizer picks the best count within these ranges.</div>
+        </div>
+
+        <div class="divider" style="margin:6px 0;"></div>
+        
+        <div class="spinner-row" id="nd-spinner">
+          <div class="spinner"></div>
+          <span class="spinner-txt">Running Network Optimization…</span>
+        </div>
+        <button class="run-btn" id="nd-run-btn" onclick="runNetworkDesign()">
+          Run Network Optimization
+        </button>
+        <div class="alert alert-danger" id="nd-alert" style="margin-top:8px;"></div>
+        <div id="nd-warnings" style="margin-top:6px;"></div>
+
+      </div>
+    </div>
+  </div>
+
+  <div class="map-panel">
+    <div id="map-network" style="flex:1;min-height:0;position:relative;">
+
+      <div class="map-overlay">
+        <select class="map-select" id="nd-view-select" onchange="redrawNetworkMap()">
+          <option value="full">Full Network</option>
+          <option value="dcs">DCs Only</option>
+          <option value="zones">Zones Only</option>
+        </select>
+      </div>
+
+      <div class="map-legend" id="nd-legend" style="display:none;">
+        <div class="legend-row">
+          <div class="legend-dot" style="background:#3B82F6;"></div>
+          <span>Customer Zone</span>
+        </div>
+        <div class="legend-row">
+          <div class="legend-sq" style="background:#7C3AED;border-radius:3px;"></div>
+          <span>Supplier (Existing)</span>
+        </div>
+        <div class="legend-row">
+          <div class="legend-sq" style="background:var(--success);border-radius:3px;"></div>
+          <span>New Facility</span>
+        </div>
+        <div class="legend-row">
+          <div class="legend-sq" style="background:var(--amber);border-radius:3px;"></div>
+          <span>Mfg Site (Existing)</span>
+        </div>
+        <div class="legend-row">
+          <div class="legend-sq" style="background:#334155;border-radius:3px;"></div>
+          <span>Flex Node (New)</span>
+        </div>
+        <div class="legend-row">
+          <div class="legend-sq" style="background:#DC2626;border-radius:3px;opacity:0.75;"></div>
+          <span>Mfg Site (Closed)</span>
+        </div>
+        <div class="legend-row">
+          <div class="legend-line" style="background:#64748B;"></div>
+          <span>Outbound Flow (Road)</span>
+        </div>
+        <div class="legend-row">
+          <div class="legend-line" style="background:#2563EB;"></div>
+          <span>Outbound Flow (Air)</span>
+        </div>
+        <div class="legend-row" style="flex-wrap:wrap; margin-bottom:2px;">
+          <div style="display:flex; align-items:center; gap:6px; width:100%;">
+            <div class="legend-line" style="background:transparent;border-top:2px dashed #7C3AED;height:0;margin-top:6px;"></div>
+            <span>Replenishment Flow</span>
+          </div>
+          <div style="width:100%; margin-top:3px; font-size:9px; color:var(--muted); line-height:1.2;">
+            *Note - Faded flows are outside SLA
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="nd-right-panel"
+       style="width:300px;min-width:300px;background:var(--surface);
+              border-left:1px solid var(--border);display:flex;
+              flex-direction:column;overflow:hidden;">
+
+    <div id="nd-empty-state"
+         style="flex:1;display:flex;flex-direction:column;align-items:center;
+                justify-content:center;gap:8px;padding:24px;color:var(--muted);">
+      <div style="font-size:28px;opacity:0.3;">🏗️</div>
+      <div style="font-size:12px;text-align:center;line-height:1.6;">
+        Upload data and run Network Optimization to see results here
+      </div>
+    </div>
+
+    <div id="nd-results-panel" style="display:none;flex:1;overflow-y:auto;">
+      <div style="padding:14px;display:flex;flex-direction:column;gap:14px;">
+
+        <!-- NETWORK COUNTS (top) -->
+        <div>
+          <div class="section-title" style="margin-bottom:6px;">Network</div>
+          <div style="display:flex;gap:8px;">
+            <div style="flex:1;background:#F5F3FF;border:1px solid #DDD6FE;border-radius:var(--radius-sm);padding:8px 10px;text-align:center;">
+              <div style="font-size:18px;font-weight:600;color:#7C3AED;" id="nd-r-cdc-count">—</div>
+              <div style="font-size:9px;color:#7C3AED;margin-top:2px;">Suppliers</div>
+            </div>
+            <div style="flex:1;background:var(--amber-lt);border:1px solid #FDE68A;border-radius:var(--radius-sm);padding:8px 10px;text-align:center;">
+              <div style="font-size:18px;font-weight:600;color:var(--amber);" id="nd-r-rdc-count">—</div>
+              <div style="font-size:9px;color:var(--amber);margin-top:2px;">Mfg Sites</div>
+            </div>
+            <div style="flex:1;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:8px 10px;text-align:center;">
+              <div style="font-size:18px;font-weight:600;" id="nd-r-zone-count">—</div>
+              <div style="font-size:9px;color:var(--muted);margin-top:2px;">Demand Zones</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- COST SUMMARY -->
+        <div>
+          <div class="section-title" style="margin-bottom:8px;">Total Annualized Cost</div>
+          <div style="background:var(--primary-lt);border:1px solid #BFDBFE;
+                      border-radius:var(--radius-sm);padding:12px 14px;">
+            <div style="font-size:22px;font-weight:600;color:var(--primary);
+                        letter-spacing:-0.5px;" id="nd-r-total-cost">—</div>
+            <div style="font-size:10px;color:var(--muted);margin-top:3px;" id="nd-r-cpo">—</div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:4px;margin-top:8px;">
+            <div style="display:flex;justify-content:space-between;">
+              <span style="font-size:11px;color:var(--muted);">Transport</span>
+              <span style="font-size:11px;font-weight:500;" id="nd-r-transport">—</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;">
+              <span style="font-size:11px;color:var(--muted);">Processing Cost</span>
+              <span style="font-size:11px;font-weight:500;" id="nd-r-handling">—</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;">
+              <span style="font-size:11px;color:var(--muted);">Fixed Facility</span>
+              <span style="font-size:11px;font-weight:500;" id="nd-r-fixed">—</span>
+            </div>
+            <div style="display:none;justify-content:space-between;" id="nd-r-flexe-row">
+              <span style="font-size:11px;color:var(--muted);">Flexe Storage</span>
+              <span style="font-size:11px;font-weight:500;" id="nd-r-flexe">—</span>
+            </div>
+            <div style="display:none;justify-content:space-between;" id="nd-r-opening-row">
+              <span style="font-size:11px;color:var(--muted);">Opening (amort.)</span>
+              <span style="font-size:11px;font-weight:500;" id="nd-r-opening">—</span>
+            </div>
+            <div style="display:none;justify-content:space-between;" id="nd-r-closure-row">
+              <span style="font-size:11px;color:var(--muted);">Closure (amort.)</span>
+              <span style="font-size:11px;font-weight:500;" id="nd-r-closure">—</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- SERVICE LEVEL TIERS (dynamic, like baseline) -->
+        <div>
+          <div class="section-title" style="margin-bottom:8px;">Service Level</div>
+          <div id="nd-r-sl-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- FACILITY UTILIZATION -->
+        <div>
+          <div class="section-title" style="margin-bottom:6px;">Facility Utilization</div>
+          <div id="nd-r-util-list" style="display:flex;flex-direction:column;gap:5px;"></div>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- NETWORK TOPOLOGY DETAILS -->
+        <div>
+          <div class="section-title" style="margin-bottom:8px;">Facility Details</div>
+          <div style="margin-bottom:6px;">
+            <div style="font-size:10px;color:var(--muted);font-weight:600;margin-bottom:4px;text-transform:uppercase;letter-spacing:0.5px;">Suppliers</div>
+            <div id="nd-r-cdc-list" style="display:flex;flex-direction:column;gap:4px;"></div>
+          </div>
+          <div>
+            <div style="font-size:10px;color:var(--muted);font-weight:600;margin-bottom:4px;text-transform:uppercase;letter-spacing:0.5px;">Mfg Site Decisions</div>
+            <div style="display:flex;gap:6px;margin-bottom:6px;flex-wrap:wrap;" id="nd-r-rdc-counts"></div>
+            <div id="nd-r-rdc-list" style="display:flex;flex-direction:column;gap:4px;"></div>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- DISTANCE & TRANSIT -->
+        <div>
+          <div class="section-title" style="margin-bottom:8px;">Distance & Transit</div>
+          <div style="display:flex;gap:12px;">
+            <div style="flex:1;background:var(--bg);border-radius:var(--radius-sm);
+                        padding:10px;border:1px solid var(--border);text-align:center;">
+              <div style="font-size:16px;font-weight:600;" id="nd-r-avg-dist">—</div>
+              <div style="font-size:9px;color:var(--muted);margin-top:2px;">avg distance (km)</div>
+            </div>
+            <div style="flex:1;background:var(--bg);border-radius:var(--radius-sm);
+                        padding:10px;border:1px solid var(--border);text-align:center;">
+              <div style="font-size:16px;font-weight:600;" id="nd-r-avg-transit">—</div>
+              <div style="font-size:9px;color:var(--muted);margin-top:2px;">avg transit (days)</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- MODE MIX -->
+        <div>
+          <div class="section-title" style="margin-bottom:6px;">Mode Mix</div>
+          <div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+              <span style="font-size:11px;color:var(--muted);">Road <span style="font-weight:600;color:var(--text);" id="nd-r-road-pct">—</span></span>
+              <span style="font-size:11px;color:var(--muted);">Air <span style="font-weight:600;color:#2563EB;" id="nd-r-air-pct">—</span></span>
+            </div>
+            <div style="height:6px;background:var(--border);border-radius:3px;overflow:hidden;display:flex;">
+              <div id="nd-r-road-bar" style="height:100%;background:#64748B;border-radius:3px 0 0 3px;transition:width 0.4s;"></div>
+              <div id="nd-r-air-bar" style="height:100%;background:#2563EB;border-radius:0 3px 3px 0;transition:width 0.4s;"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- SITE STATUS TABLE -->
+        <div>
+          <div class="section-title collapsible-toggle" style="margin-bottom:6px;" onclick="this.classList.toggle('collapsed');this.nextElementSibling.classList.toggle('collapsed');">Facility Status (Before → After) <span class="chevron">▼</span></div>
+          <div class="collapsible-body" style="max-height:250px;overflow-y:auto;overflow-x:auto;">
+            <div id="nd-r-site-status"></div>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- FLOW PATH TABLE -->
+        <div>
+          <div class="section-title collapsible-toggle" style="margin-bottom:6px;" onclick="this.classList.toggle('collapsed');this.nextElementSibling.classList.toggle('collapsed');">Flow Path Changes vs Baseline <span class="chevron">▼</span></div>
+          <div class="collapsible-body" style="max-height:300px;overflow-y:auto;overflow-x:auto;">
+            <div id="nd-r-flow-table"></div>
+          </div>
+        </div>
+
+        <!-- Debug counters (temporary) -->
+        <div id="nd-r-debug"></div>
+
+      </div>
+    </div>
+
+    <div id="nd-results-btn-wrap"
+         style="display:none;padding:12px 14px;border-top:1px solid var(--border);
+                background:var(--surface);flex-shrink:0;">
+      <button class="results-btn" onclick="openNetworkResults()">
+        View Full Results →
+      </button>
+    </div>
+
+  </div>
+</div>
+
+<div class="tab-panel" id="tab-simulation">
+  <div class="sidebar">
+    <div class="sidebar-inner" id="sim-sidebar-inner">
+      <div class="section-title" style="margin-bottom:4px;">Base Context</div>
+      <div class="form-group" style="margin-bottom:12px;">
+        <select class="form-input" id="sim-context-select" onchange="updateSimUI()">
+          <option value="baseline">Baseline (Current State)</option>
+          <option value="optimized">Flow Optimized Network</option>
+          <option value="network">Footprint Optimized (MILP)</option>
+        </select>
+        <div class="form-hint" style="margin-top:4px;">The simulation will apply changes on top of this network map.</div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="section-title" style="margin-bottom:4px; margin-top:4px;">Scenario</div>
+      <div class="form-group" style="margin-bottom:12px;">
+        <select class="form-input" id="sim-scenario-select" onchange="updateSimUI()">
+          <option value="shutdown">Facility Shutdown</option>
+          <option value="mode">Change Mode Mix</option>
+          <option value="peak">Peak Demand Shock</option>
+        </select>
+      </div>
+
+      <div id="sim-panel-shutdown" style="display:block;">
+        <div class="form-hint" style="margin-bottom:8px;">Toggle facilities off to simulate closure and force rerouting.</div>
+        <div id="sim-dc-list" style="display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto;padding-right:4px;">
+          <div style="font-size:11px; color:var(--muted);">Select a context with data to see facilities here.</div>
+        </div>
+      </div>
+
+      <div id="sim-panel-mode" style="display:none;">
+        <div class="form-hint" style="margin-bottom:8px;">Force all volume to a specific transport mode.</div>
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <button class="mode-btn active" id="sim-mode-as-is" onclick="setSimMode('as-is')">As Logged in Data</button>
+          <button class="mode-btn" id="sim-mode-road" onclick="setSimMode('road')">Force 100% Road</button>
+          <button class="mode-btn" id="sim-mode-air" onclick="setSimMode('air')">Force 100% Air</button>
+        </div>
+      </div>
+
+      <div id="sim-panel-peak" style="display:none;">
+        <div class="form-hint" style="margin-bottom:8px;">Inflate demand across the network to stress-test capacity.</div>
+        <div class="form-group">
+          <label class="form-label">Demand Growth %</label>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <input type="range" id="sim-peak-slider" min="0" max="200" step="5" value="20" style="flex:1;" oninput="document.getElementById('sim-peak-val').textContent = this.value + '%'">
+            <span id="sim-peak-val" style="font-size:12px;font-weight:600;width:40px;text-align:right;">20%</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="divider" style="margin-top:12px;"></div>
+
+      <div class="section-title" style="margin-bottom:8px; margin-top:12px;">Guardrails</div>
+      <div class="form-group" style="margin-bottom:16px; gap:8px;">
+        <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+          <input type="checkbox" id="sim-relax-cap" style="width:14px; height:14px;">
+          <span class="form-label" style="margin:0;">Relax Capacity Constraints</span>
+        </label>
+        <div class="form-hint" style="margin-left:20px; margin-top:-4px;">Allows volume to spill over 100% capacity instead of crashing the solver.</div>
+        
+        <label style="display:flex; align-items:center; gap:6px; cursor:pointer; margin-top:4px;">
+          <input type="checkbox" id="sim-relax-sla" style="width:14px; height:14px;">
+          <span class="form-label" style="margin:0;">Allow SLA Violations</span>
+        </label>
+        <div class="form-hint" style="margin-left:20px; margin-top:-4px;">Extends max transit days to prevent crashing when fast routes are closed.</div>
+      </div>
+
+      <div class="spinner-row" id="sim-spinner">
+        <div class="spinner"></div>
+        <span class="spinner-txt">Simulating network...</span>
+      </div>
+      <button class="run-btn" id="sim-run-btn" style="background:var(--success);" onclick="runSimulation()">
+        Run What-If Simulation
+      </button>
+      <div class="alert alert-danger" id="sim-alert" style="margin-top:8px;"></div>
+    </div>
+  </div>
+
+  <div class="map-panel" style="display:flex; flex-direction:column;">
+    <div id="map-simulation" style="width:100%; height:100%; min-height:600px; position:relative; flex:1;">
+      
+      <div class="map-legend" id="sim-legend-bl" style="display:none;">
+        <div class="legend-row"><div class="legend-dot" style="background:#3B82F6;"></div><span>Customer Zone</span></div>
+        <div class="legend-row"><div class="legend-sq" style="background:#7C3AED;border-radius:3px;"></div><span>Supplier (Existing)</span></div>
+        <div class="legend-row"><div class="legend-sq" style="background:var(--amber);border-radius:3px;"></div><span>Mfg Site (Existing)</span></div>
+        <div class="legend-row"><div class="legend-sq" style="background:#DC2626;border-radius:3px;opacity:0.8;"></div><span>Closed (Simulated)</span></div>
+        <div class="legend-row"><div class="legend-line" style="background:#64748B;"></div><span>Outbound Flow (Road)</span></div>
+        <div class="legend-row"><div class="legend-line" style="background:#2563EB;"></div><span>Outbound Flow (Air)</span></div>
+        <div class="legend-row"><div class="legend-line" style="background:transparent;border-top:2px dashed #7C3AED;height:0;margin-top:6px;"></div><span>Replenishment Flow</span></div>
+      </div>
+
+      <div class="map-legend" id="sim-legend-nd" style="display:none;">
+        <div class="legend-row"><div class="legend-dot" style="background:#3B82F6;"></div><span>Customer Zone</span></div>
+        <div class="legend-row"><div class="legend-sq" style="background:#7C3AED;border-radius:3px;"></div><span>Supplier (Always Open)</span></div>
+        <div class="legend-row"><div class="legend-sq" style="background:var(--amber);border-radius:3px;"></div><span>Mfg Site (Existing)</span></div>
+        <div class="legend-row"><div class="legend-sq" style="background:var(--success);border-radius:3px;"></div><span>Mfg Site (New)</span></div>
+        <div class="legend-row"><div class="legend-sq" style="background:#334155;border-radius:3px;"></div><span>Flex Node (New)</span></div>
+        <div class="legend-row"><div class="legend-sq" style="background:#DC2626;border-radius:3px;opacity:0.75;"></div><span>Mfg Site (Closed)</span></div>
+        <div class="legend-row"><div class="legend-line" style="background:#64748B;"></div><span>Outbound Flow (Road)</span></div>
+        <div class="legend-row"><div class="legend-line" style="background:#2563EB;"></div><span>Outbound Flow (Air)</span></div>
+        <div class="legend-row" style="flex-wrap:wrap; margin-bottom:2px;">
+          <div style="display:flex; align-items:center; gap:6px; width:100%;">
+            <div class="legend-line" style="background:transparent;border-top:2px dashed #7C3AED;height:0;margin-top:6px;"></div>
+            <span>Replenishment Flow</span>
+          </div>
+          <div style="width:100%; margin-top:3px; font-size:9px; color:var(--muted); line-height:1.2;">*Note - Faded flows are outside SLA</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <div id="sim-right-panel" style="width:300px;min-width:300px;background:var(--surface);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;">
+    <div id="sim-empty-state" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:24px;color:var(--muted);">
+      <div style="font-size:28px;opacity:0.3;">🎛️</div>
+      <div style="font-size:12px;text-align:center;line-height:1.6;">
+        Select a simulation scenario and run it to see results here
+      </div>
+    </div>
+    <div id="sim-results-panel" style="display:none;flex:1;overflow-y:auto;padding:14px;flex-direction:column;gap:14px;">
+      </div>
+  </div>
+</div>
+
+<script>
+const API = 'http://127.0.0.1:8000';
+
+async function apiFetch(url, options) {
+  const res = await fetch(url, options);
+  const resClone = res.clone();  // FIX: clone before consuming body
+  let data;
+  try {
+    data = await res.json();
+  } catch(_) {
+    const text = await resClone.text().catch(() => '');
+    throw new Error(
+      res.ok
+        ? ('Non-JSON response: ' + text.slice(0, 200))
+        : ('HTTP ' + res.status + ': ' + (text.slice(0, 200) || res.statusText))
+    );
+  }
+  if (!res.ok) {
+    throw new Error(data.detail || data.message || ('HTTP ' + res.status));
+  }
+  return data;
+}
+
+let baselineResult = null;
+let ofResult       = null;
+let cogResult      = null;
+let ndResult       = null;
+let blLayers       = [];
+let cogLayers      = [];
+let ndLayers       = [];
+
+function switchTab(name, btn) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  btn.classList.add('active');
+  setTimeout(() => {
+    if (name === 'baseline' && blMap)  blMap.invalidateSize();
+    if (name === 'cog'      && cogMap) cogMap.invalidateSize();
+    if (name === 'network') {
+      if (!ndMap) ndMap = makeMap('map-network');
+      else ndMap.invalidateSize();
+    }
+    if (name === 'simulation') {
+      if (!simMap) simMap = makeMap('map-simulation');
+      else simMap.invalidateSize();
+    }
+  }, 60);
+}
+
+function makeMap(id) {
+  const m = L.map(id, {zoomControl: false}).setView([20.5937,78.9629], 5);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+    attribution: '© OpenStreetMap © CARTO', maxZoom: 18
+  }).addTo(m);
+  L.control.zoom({position: 'bottomright'}).addTo(m);
+  return m;
+}
+
+const blMap  = makeMap('map-baseline');
+const cogMap = makeMap('map-cog');
+let   ndMap  = null;
+let   simMap = null;
+
+document.addEventListener('change', function(e) {
+  const input = e.target;
+  if (input.type !== 'file') return;
+  if (!input.files || !input.files[0]) return;
+
+  const file = input.files[0];
+  const id   = input.id;
+
+  const row = input.closest('.upload-row');
+  if (row) row.classList.add('uploaded');
+
+  // F-4 Fix: Clear stale results when data files change
+  // Baseline/flow inputs changed → clear baseline & flow results
+  if (['bl-order-file','bl-existing-file','bl-rate-file'].includes(id)) {
+    baselineResult = null;
+    ofResult       = null;
+  }
+  // CoG input changed → clear CoG result
+  if (['cog-order-file','cog-meta-file'].includes(id)) {
+    cogResult = null;
+  }
+  // Network inputs changed → clear network result
+  if (['nd-order-file','nd-existing-file','nd-rate-file','nd-candidate-file','nd-meta-file'].includes(id)) {
+    ndResult = null;
+  }
+  // Any order file change clears ALL results (mirrored across tabs)
+  if (['bl-order-file','cog-order-file','nd-order-file'].includes(id)) {
+    baselineResult = null;
+    ofResult       = null;
+    cogResult      = null;
+    ndResult       = null;
+  }
+
+  if (id === 'bl-rate-file' || id === 'nd-rate-file') {
+    const badge = document.getElementById('bl-rc-badge');
+    if (badge) {
+      badge.textContent = '✓ Origin → Destination · rate · rate per kg';
+      badge.classList.add('show');
+    }
+  }
+
+  if (id === 'bl-order-file') {
+    _mirrorFile(file, 'cog-order-file', 'cog-order-zone');
+    _mirrorFile(file, 'nd-order-file',  'nd-order-zone');
+  } else if (id === 'cog-order-file') {
+    _mirrorFile(file, 'bl-order-file',  'bl-order-zone');
+    _mirrorFile(file, 'nd-order-file',  'nd-order-zone');
+  } else if (id === 'nd-order-file') {
+    _mirrorFile(file, 'bl-order-file',  'bl-order-zone');
+    _mirrorFile(file, 'cog-order-file', 'cog-order-zone');
+  }
+
+  if (id === 'bl-existing-file') {
+    _mirrorFile(file, 'nd-existing-file', 'nd-existing-zone');
+  } else if (id === 'nd-existing-file') {
+    _mirrorFile(file, 'bl-existing-file', 'bl-existing-zone');
+  }
+
+  if (id === 'bl-rate-file') {
+    _mirrorFile(file, 'nd-rate-file', 'nd-rate-zone');
+  } else if (id === 'nd-rate-file') {
+    _mirrorFile(file, 'bl-rate-file', 'bl-rate-zone');
+  }
+
+  if (id === 'cog-meta-file') {
+    _mirrorFile(file, 'nd-meta-file', 'nd-meta-zone');
+  } else if (id === 'nd-meta-file') {
+    _mirrorFile(file, 'cog-meta-file', 'cog-meta-zone');
+  }
+
+  // Update file count badges in collapsed headers
+  _updateFileCounts();
+});
+
+function _mirrorFile(file, destInputId, destZoneId) {
+  const dest = document.getElementById(destInputId);
+  if (!dest) return;
+  const dt = new DataTransfer();
+  dt.items.add(file);
+  dest.files = dt.files;
+  const zone = document.getElementById(destZoneId);
+  if (zone) zone.classList.add('uploaded');
+}
+
+function _updateFileCounts() {
+  const sections = [
+    { badge: 'bl-file-count', ids: ['bl-order-file','bl-existing-file','bl-rate-file','bl-bom-file'] },
+    { badge: 'cog-file-count', ids: ['cog-order-file','cog-meta-file'] },
+    { badge: 'nd-file-count', ids: ['nd-order-file','nd-existing-file','nd-candidate-file','nd-rate-file','nd-meta-file','nd-flexe-file','nd-bom-file'] },
+  ];
+  sections.forEach(s => {
+    const el = document.getElementById(s.badge);
+    if (!el) return;
+    const n = s.ids.filter(id => { const inp = document.getElementById(id); return inp && inp.files && inp.files.length > 0; }).length;
+    el.textContent = n > 0 ? `(${n}/${s.ids.length})` : '';
+  });
+}
+
+document.querySelectorAll('.upload-row').forEach(row => {
+  row.addEventListener('dragover', e => {
+    e.preventDefault();
+    row.classList.add('dragover');
+  });
+  row.addEventListener('dragleave', () => row.classList.remove('dragover'));
+  row.addEventListener('drop', e => {
+    e.preventDefault();
+    row.classList.remove('dragover');
+    const input = row.querySelector('input[type="file"]');
+    if (input && e.dataTransfer.files[0]) {
+      const dt = new DataTransfer();
+      dt.items.add(e.dataTransfer.files[0]);
+      input.files = dt.files;
+      input.dispatchEvent(new Event('change'));
+    }
+  });
+});
+
+function showAlert(id, msg) {
+  const el = document.getElementById(id);
+  el.textContent = msg;
+  el.classList.add('show');
+}
+function hideAlert(id) { document.getElementById(id).classList.remove('show'); }
+function fmt(n)  { if(n==null) return '—'; return '$'+Math.round(n).toLocaleString('en-US'); }
+function fmtN(n,d=1){ return Number(n).toLocaleString('en-US',{maximumFractionDigits:d}); }
+function clearLayers(map,arr){ arr.forEach(l=>map.removeLayer(l)); arr.length=0; }
+
+function getHouseIcon(bgColor) {
+  return L.divIcon({
+    className: '',
+    html: `<div style="background:${bgColor}; color:#fff; border-radius:6px; 
+           width:28px; height:28px; display:flex; align-items:center; 
+           justify-content:center; border:2px solid #fff; 
+           box-shadow:0 2px 6px rgba(0,0,0,0.3);">
+           <svg fill="currentColor" viewBox="0 0 24 24" width="16" height="16">
+             <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/>
+           </svg>
+           </div>`,
+    iconSize: [28, 28],
+    iconAnchor: [14, 14]
+  });
+}
+
+let _slLastData = null;
+
+function _slPctAtDays(zoneRows, days) {
+  let total = 0, within = 0;
+  zoneRows.forEach(r => {
+    const o = r.orders_served || 0;
+    total += o;
+    if ((r.transit_days || 0) <= days) within += o;
+  });
+  return total > 0 ? Math.round(within / total * 1000) / 10 : 0;
+}
+
+function _slBarColor(pct, targetPct) {
+  if (pct >= targetPct)        return 'var(--success)';
+  if (pct >= targetPct - 10)   return 'var(--amber)';
+  return 'var(--danger)';
+}
+
+function renderServiceLevel(data) {
+  if (data) _slLastData = data;
+  const d = _slLastData;
+  if (!d) return;
+
+  const zoneRows = d.zone_dc_rows || [];
+  const slaDays  = parseFloat(document.getElementById('bl-transit-days').value) || 3;
+  const slaPct   = parseFloat(document.getElementById('bl-sla-target').value)  || 95;
+
+  const isOf = (typeof activeResultTab !== 'undefined') && activeResultTab === 'optimized';
+
+  const summaryEl = document.getElementById('bl-sl-target-summary');
+  if (summaryEl) {
+    summaryEl.textContent       = isOf ? `SLA: ${slaDays}d / ${slaPct}%` : '';
+    summaryEl.style.display     = isOf ? '' : 'none';
+  }
+
+  // Dynamic tier selection: pick meaningful tiers from data, stop at 100%
+  const allTiers = [1, 2, 3, 5, 7, 10, 14, 21, 30];
+  const dynamicTiers = [];
+  let reached100 = false;
+  for (const tier of allTiers) {
+    if (reached100) break;
+    const pct = _slPctAtDays(zoneRows, tier);
+    dynamicTiers.push(tier);
+    if (pct >= 100) reached100 = true;
+  }
+  // Always include the SLA threshold tier for optimized view
+  if (isOf && !dynamicTiers.includes(slaDays)) {
+    dynamicTiers.push(slaDays);
+    dynamicTiers.sort((a, b) => a - b);
+    // Trim anything past 100% except the SLA tier itself
+    const idx100 = dynamicTiers.findIndex(t => _slPctAtDays(zoneRows, t) >= 100 && t !== slaDays);
+    if (idx100 !== -1) {
+      dynamicTiers.length = Math.max(idx100 + 1, dynamicTiers.indexOf(slaDays) + 1);
+    }
+  }
+
+  const list = document.getElementById('bl-sl-list');
+  list.innerHTML = dynamicTiers.map(days => {
+    const isSla = isOf && (days === slaDays);
+    const pct   = _slPctAtDays(zoneRows, days);
+    const bg    = isSla ? _slBarColor(pct, slaPct) : 'var(--primary)';
+    const dayLabel = (days === Math.floor(days)) ? `${days} day${days === 1 ? '' : 's'}`
+                                                  : `${days} days`;
+    const labelStyle = isSla
+      ? 'font-size:11px;font-weight:600;color:var(--text);'
+      : 'font-size:11px;color:var(--muted);';
+    const rowStyle = isSla
+      ? 'display:flex;align-items:center;justify-content:space-between;padding-left:6px;border-left:2px solid var(--primary);'
+      : 'display:flex;align-items:center;justify-content:space-between;';
+    return `
+      <div style="${rowStyle}">
+        <span style="${labelStyle}">
+          Within ${dayLabel}${isSla ? ' <span style="font-size:9px;font-weight:600;color:var(--primary);">(SLA)</span>' : ''}
+        </span>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <div style="width:80px;height:5px;background:var(--border);border-radius:3px;overflow:hidden;">
+            <div style="height:100%;background:${bg};border-radius:3px;width:${pct}%;transition:width 0.4s;"></div>
+          </div>
+          <span style="font-size:11px;font-weight:600;min-width:32px;text-align:right;">${pct}%</span>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+let activeResultTab = 'baseline';
+
+function switchResultTab(tab) {
+  activeResultTab = tab;
+  const isBaseline = tab === 'baseline';
+
+  const btnB = document.getElementById('bl-tab-baseline');
+  const btnO = document.getElementById('bl-tab-optimized');
+  btnB.style.color        = isBaseline ? 'var(--primary)' : 'var(--muted)';
+  btnB.style.fontWeight   = isBaseline ? '600' : '500';
+  btnB.style.borderBottom = isBaseline ? '2px solid var(--primary)' : '2px solid transparent';
+  btnO.style.color        = !isBaseline ? 'var(--success)' : 'var(--muted)';
+  btnO.style.fontWeight   = !isBaseline ? '600' : '500';
+  btnO.style.borderBottom = !isBaseline ? '2px solid var(--success)' : '2px solid transparent';
+
+  const data = isBaseline ? baselineResult : ofResult;
+  if (data) {
+    renderRightPanel(data, tab);
+  } else {
+    document.getElementById('bl-results-panel').style.display = 'none';
+    document.getElementById('bl-results-wrap').style.display  = 'none';
+    document.getElementById('bl-empty-state').style.display   = 'flex';
+    document.getElementById('bl-empty-state').querySelector('div:last-child').textContent =
+      isBaseline ? 'Run Baseline to see results here' : 'Run Optimize Flow to see results here';
+  }
+}
+
+async function runBaseline() {
+  hideAlert('bl-alert');
+  const wDiv = document.getElementById('bl-warnings'); if(wDiv) wDiv.innerHTML = '';
+  
+  const orderFile    = document.getElementById('bl-order-file').files[0];
+  const existingFile = document.getElementById('bl-existing-file').files[0];
+  const rateFile     = document.getElementById('bl-rate-file').files[0];
+
+  if (!orderFile)    { showAlert('bl-alert','Order data file is required.'); return; }
+  if (!existingFile) { showAlert('bl-alert','Existing Facilities file is required.'); return; }
+  if (!rateFile)     { showAlert('bl-alert','Transport rate card file is required.'); return; }
+
+  const btn  = document.getElementById('bl-run-btn');
+  const spin = document.getElementById('bl-spinner');
+  btn.disabled = true;
+  spin.classList.add('show');
+
+  try {
+    const fd = new FormData();
+    fd.append('order_file',       orderFile);
+    fd.append('existing_dc_file', existingFile);
+    fd.append('rate_card_file',   rateFile);
+    const _blBom = document.getElementById('bl-bom-file');
+    if (_blBom && _blBom.files[0]) fd.append('bom_file', _blBom.files[0]);
+
+    let data;
+    try { data = await apiFetch(`${API}/baseline`, {method:'POST', body:fd}); }
+    catch(e) { showAlert('bl-alert', e.message); return; }
+
+    baselineResult = data;
+    switchResultTab('baseline');
+    drawBaselineMap(data, 'full');
+    document.getElementById('bl-view-select').value = 'full';
+    document.getElementById('bl-overlay').style.display = 'flex';
+    document.getElementById('bl-legend').style.display  = 'block';
+
+    if (data.warnings && data.warnings.length > 0) {
+      const wDiv3 = document.getElementById('bl-warnings');
+      if (wDiv3) {
+        wDiv3.innerHTML = data.warnings.map(w => '<div class="alert alert-warning show" style="margin-bottom:4px;">\u26a0 ' + w + '</div>').join('');
+      }
+    }
+  } catch(e) {
+    showAlert('bl-alert', 'Error: ' + (e.message || e) + ' — Is uvicorn running on port 8000?');
+  } finally {
+    btn.disabled = false;
+    spin.classList.remove('show');
+  }
+}
+
+async function runOptimizeFlow() {
+  hideAlert('bl-alert');
+  const wDiv2 = document.getElementById('bl-warnings'); if(wDiv2) wDiv2.innerHTML = '';
+  
+  const orderFile    = document.getElementById('bl-order-file').files[0];
+  const existingFile = document.getElementById('bl-existing-file').files[0];
+  const rateFile     = document.getElementById('bl-rate-file').files[0];
+  
+  if (!orderFile)    { showAlert('bl-alert','Order data file is required.'); return; }
+  if (!existingFile) { showAlert('bl-alert','Existing Facilities file is required.'); return; }
+  if (!rateFile)     { showAlert('bl-alert','Transport rate card file is required.'); return; }
+
+  const btn  = document.getElementById('bl-of-run-btn');
+  const spin = document.getElementById('bl-of-spinner');
+  btn.disabled = true;
+  spin.classList.add('show');
+
+  try {
+    const fd = new FormData();
+    fd.append('order_file',       orderFile);
+    fd.append('existing_dc_file', existingFile);
+    fd.append('rate_card_file',   rateFile);
+    const _flBom = document.getElementById('bl-bom-file');
+    if (_flBom && _flBom.files[0]) fd.append('bom_file', _flBom.files[0]);
+    fd.append('max_transit_days', parseFloat(document.getElementById('bl-transit-days').value) || 3.0);
+    fd.append('max_utilization_pct', parseFloat(document.getElementById('bl-max-util').value) || 85);
+
+    let data;
+    try { data = await apiFetch(`${API}/optimize-flow`, {method:'POST', body:fd}); }
+    catch(e) { showAlert('bl-alert', e.message); return; }
+
+    if (data.status && data.status !== 'Optimal') {
+      showAlert('bl-alert', '\u26a0 Infeasible: ' + (data.infeasibility || 'The optimizer could not find a feasible assignment. Check capacity, storage, SLA, or rate card coverage.'));
+      return;
+    }
+
+    if (data.warnings && data.warnings.length > 0) {
+      const warnDiv = document.getElementById('bl-warnings');
+      if (warnDiv) {
+        warnDiv.innerHTML = data.warnings.map(w => '<div class="alert alert-warning show" style="margin-bottom:4px;">\u26a0 ' + w + '</div>').join('');
+      }
+    }
+
+    ofResult = data;
+    switchResultTab('optimized');
+    drawBaselineMap(data, 'full');
+    document.getElementById('bl-view-select').value = 'full';
+    document.getElementById('bl-overlay').style.display = 'flex';
+    document.getElementById('bl-legend').style.display  = 'block';
+
+  } catch(e) {
+    showAlert('bl-alert', 'Error: ' + (e.message || e) + ' — Is uvicorn running on port 8000?');
+  } finally {
+    btn.disabled = false;
+    spin.classList.remove('show');
+  }
+}
+
+// ── Shared table builders for Flow Path and Site Status ──
+
+function _buildFlowChangeHTML(afterRows, beforeRows, replenAfter, replenBefore) {
+  const tStyle = 'min-width:420px;border-collapse:collapse;font-size:10px;';
+  const thStyle = 'text-align:left;padding:4px 6px;border-bottom:2px solid var(--border);color:var(--muted);font-weight:600;font-size:9px;text-transform:uppercase;letter-spacing:0.3px;';
+  const tdStyle = 'padding:3px 6px;border-bottom:1px solid var(--border);';
+
+  // Aggregate before: {zone → {dc → {orders, weight, mode}}}
+  const beforeAgg = {};
+  (beforeRows || []).forEach(r => {
+    const z = r.zone, dc = r.assigned_dc || r.rdc || '';
+    if (!beforeAgg[z]) beforeAgg[z] = {};
+    if (!beforeAgg[z][dc]) beforeAgg[z][dc] = {orders: 0, weight: 0, mode: r.mode || 'road'};
+    beforeAgg[z][dc].orders += (r.orders_served || 0);
+    beforeAgg[z][dc].weight += (r.weight_served_kg || r.total_weight_kg || 0);
+  });
+
+  // Aggregate after: same structure
+  const afterAgg = {};
+  (afterRows || []).forEach(r => {
+    const z = r.zone, dc = r.assigned_dc || r.rdc || '';
+    if (!afterAgg[z]) afterAgg[z] = {};
+    if (!afterAgg[z][dc]) afterAgg[z][dc] = {orders: 0, weight: 0, mode: r.mode || 'road'};
+    afterAgg[z][dc].orders += (r.orders_served || 0);
+    afterAgg[z][dc].weight += (r.weight_served_kg || r.total_weight_kg || 0);
+  });
+
+  // Build comparison rows per zone
+  const allZones = Array.from(new Set([...Object.keys(beforeAgg), ...Object.keys(afterAgg)])).sort();
+  let changedHTML = '';
+  let unchangedCount = 0;
+
+  allZones.forEach(zone => {
+    const bDcs = beforeAgg[zone] || {};
+    const aDcs = afterAgg[zone] || {};
+    const allDcsForZone = new Set([...Object.keys(bDcs), ...Object.keys(aDcs)]);
+
+    // Check if anything changed for this zone
+    let zoneChanged = false;
+    allDcsForZone.forEach(dc => {
+      const bOrd = (bDcs[dc] || {}).orders || 0;
+      const aOrd = (aDcs[dc] || {}).orders || 0;
+      if (Math.abs(bOrd - aOrd) > 5) zoneChanged = true; // threshold to ignore rounding noise
+    });
+
+    if (!zoneChanged) { unchangedCount++; return; }
+
+    // Zone header
+    const totalBefore = Object.values(bDcs).reduce((s,d) => s + d.orders, 0);
+    const totalAfter = Object.values(aDcs).reduce((s,d) => s + d.orders, 0);
+    changedHTML += `<tr style="background:var(--primary-lt);">
+      <td style="${tdStyle}font-weight:600;" colspan="5">${zone} <span style="font-size:9px;color:var(--muted);font-weight:400;">(${fmtN(totalBefore,0)} → ${fmtN(totalAfter,0)} orders)</span></td>
+    </tr>`;
+
+    // Per-DC rows within this zone
+    Array.from(allDcsForZone).sort().forEach(dc => {
+      const bOrd = Math.round((bDcs[dc] || {}).orders || 0);
+      const aOrd = Math.round((aDcs[dc] || {}).orders || 0);
+      const delta = aOrd - bOrd;
+      if (bOrd === 0 && aOrd === 0) return;
+
+      let tag = '';
+      let rowBg = '';
+      if (bOrd === 0 && aOrd > 0) {
+        tag = '<span style="font-size:8px;color:var(--success);font-weight:600;background:#DCFCE7;padding:0 4px;border-radius:3px;">NEW</span>';
+        rowBg = 'background:#FAFFF9;';
+      } else if (bOrd > 0 && aOrd === 0) {
+        tag = '<span style="font-size:8px;color:var(--danger);font-weight:600;background:#FEE2E2;padding:0 4px;border-radius:3px;">REMOVED</span>';
+        rowBg = 'background:#FFFAFA;';
+      } else if (Math.abs(delta) > 5) {
+        const pct = bOrd > 0 ? Math.round(delta / bOrd * 100) : 0;
+        const dColor = delta > 0 ? 'var(--success)' : 'var(--danger)';
+        tag = `<span style="font-size:8px;color:${dColor};font-weight:600;">${delta > 0 ? '+' : ''}${fmtN(delta,0)} (${delta > 0 ? '+' : ''}${pct}%)</span>`;
+      }
+
+      changedHTML += `<tr style="${rowBg}">
+        <td style="${tdStyle}padding-left:16px;color:var(--muted);font-size:9px;">↳</td>
+        <td style="${tdStyle}font-weight:500;font-size:9px;">${dc}</td>
+        <td style="${tdStyle}text-align:right;color:var(--muted);font-size:9px;">${fmtN(bOrd,0)}</td>
+        <td style="${tdStyle}text-align:right;font-weight:500;font-size:9px;">${fmtN(aOrd,0)}</td>
+        <td style="${tdStyle}text-align:right;">${tag}</td>
+      </tr>`;
+    });
+  });
+
+  // Replenishment changes
+  let replenHTML = '';
+  const bReplen = {};
+  (replenBefore || []).forEach(f => {
+    const key = `${f.cdc||f.source_cdc}→${f.rdc||f.assigned_dc}`;
+    bReplen[key] = {cdc: f.cdc||f.source_cdc, rdc: f.rdc||f.assigned_dc, orders: f.orders||0};
+  });
+  const aReplen = {};
+  (replenAfter || []).forEach(f => {
+    const key = `${f.cdc||f.source_cdc}→${f.rdc||f.assigned_dc}`;
+    aReplen[key] = {cdc: f.cdc||f.source_cdc, rdc: f.rdc||f.assigned_dc, orders: f.orders||0};
+  });
+  const allReplenKeys = new Set([...Object.keys(bReplen), ...Object.keys(aReplen)]);
+  allReplenKeys.forEach(key => {
+    const b = bReplen[key] || {orders: 0};
+    const a = aReplen[key] || {orders: 0};
+    const delta = (a.orders||0) - (b.orders||0);
+    if (Math.abs(delta) < 5) return;
+    const label = (a.cdc||b.cdc) + ' → ' + (a.rdc||b.rdc);
+    const dColor = delta > 0 ? 'var(--success)' : 'var(--danger)';
+    replenHTML += `<tr style="background:#F5F3FF;">
+      <td style="${tdStyle}" colspan="2"><span style="font-size:8px;color:#7C3AED;font-weight:600;">RM SUPPLY</span> ${label}</td>
+      <td style="${tdStyle}text-align:right;color:var(--muted);font-size:9px;">${fmtN(b.orders||0,0)}</td>
+      <td style="${tdStyle}text-align:right;font-weight:500;font-size:9px;">${fmtN(a.orders||0,0)}</td>
+      <td style="${tdStyle}text-align:right;"><span style="font-size:8px;color:${dColor};font-weight:600;">${delta > 0 ? '+' : ''}${fmtN(delta,0)}</span></td>
+    </tr>`;
+  });
+
+  if (!changedHTML && !replenHTML) {
+    return `<div style="font-size:10px;color:var(--muted);padding:8px 0;text-align:center;">No routing changes — all zones retain the same facility assignments and order splits.</div>`;
+  }
+
+  const footer = unchangedCount > 0
+    ? `<div style="font-size:9px;color:var(--muted);margin-top:6px;text-align:center;">${unchangedCount} zone${unchangedCount > 1 ? 's' : ''} unchanged (not shown)</div>`
+    : '';
+
+  return `<table style="${tStyle}">
+    <thead><tr>
+      <th style="${thStyle}" colspan="2">Facility Assignment</th>
+      <th style="${thStyle}text-align:right;">Before</th>
+      <th style="${thStyle}text-align:right;">After</th>
+      <th style="${thStyle}text-align:right;">Change</th>
+    </tr></thead>
+    <tbody>${replenHTML}${changedHTML}</tbody>
+  </table>${footer}`;
+}
+
+function _buildSiteStatusHTML(openedCdcs, closedCdcs, openedRdcs, closedRdcs) {
+  const tStyle = 'min-width:420px;border-collapse:collapse;font-size:10px;';
+  const thStyle = 'text-align:left;padding:4px 6px;border-bottom:2px solid var(--border);color:var(--muted);font-weight:600;font-size:9px;text-transform:uppercase;letter-spacing:0.3px;';
+  const tdStyle = 'padding:3px 6px;border-bottom:1px solid var(--border);';
+
+  const allDcs = [
+    ...(openedCdcs||[]).map(d => ({...d, _role:'SUPPLIER', _after:'Open'})),
+    ...(closedCdcs||[]).map(d => ({...d, _role:'SUPPLIER', _after:'Close'})),
+    ...(openedRdcs||[]).map(d => ({...d, _role:'MFG SITE', _after:'Open'})),
+    ...(closedRdcs||[]).map(d => ({...d, _role:'MFG SITE', _after:'Close'})),
+  ];
+
+  if (!allDcs.length) return '<div style="font-size:10px;color:var(--muted);">No site data</div>';
+
+  allDcs.sort((a,b) => {
+    if (a._role !== b._role) return a._role === 'SUPPLIER' ? -1 : 1;
+    if (a._after !== b._after) return a._after === 'Open' ? -1 : 1;
+    return (a.node_name||'').localeCompare(b.node_name||'');
+  });
+
+  const rows = allDcs.map(d => {
+    const before = d.dc_type === 'candidate' ? 'Non Existing' : 'Open';
+    const afterColor = d._after === 'Open' ? 'var(--success)' : 'var(--danger)';
+    const afterBg = d._after === 'Open' ? '#F0FDF4' : '#FEF2F2';
+    const roleBg = d._role === 'SUPPLIER' ? '#F5F3FF' : 'var(--amber-lt)';
+    const roleColor = d._role === 'SUPPLIER' ? '#7C3AED' : 'var(--amber)';
+    const isChange = (before === 'Non Existing' && d._after === 'Open') || (before === 'Open' && d._after === 'Close');
+    const rowBg = isChange ? 'background:var(--primary-lt);' : '';
+    return `<tr style="${rowBg}">
+      <td style="${tdStyle}"><span style="font-size:9px;font-weight:600;color:${roleColor};background:${roleBg};padding:1px 4px;border-radius:3px;">${d._role}</span></td>
+      <td style="${tdStyle}font-weight:500;">${d.node_name}</td>
+      <td style="${tdStyle}color:var(--muted);">${before}</td>
+      <td style="${tdStyle}text-align:center;color:var(--muted);">→</td>
+      <td style="${tdStyle}"><span style="font-weight:600;color:${afterColor};background:${afterBg};padding:1px 6px;border-radius:3px;font-size:9px;">${d._after}</span></td>
+    </tr>`;
+  }).join('');
+
+  return `<table style="${tStyle}">
+    <thead><tr>
+      <th style="${thStyle}">Type</th>
+      <th style="${thStyle}">Site</th>
+      <th style="${thStyle}">Before</th>
+      <th style="${thStyle}"></th>
+      <th style="${thStyle}">After</th>
+    </tr></thead>
+    <tbody>${rows}</tbody>
+  </table>`;
+}
+
+function renderRightPanel(data, mode) {
+  const s  = data.network_summary || {};
+  const sl = s.service_level      || {};
+
+  if (data.rate_card_meta && mode === 'baseline') {
+    const badge = document.getElementById('bl-rc-badge');
+    badge.textContent = '✓ ' + data.rate_card_meta.description;
+    badge.classList.add('show');
+  }
+
+  const isOpt = mode === 'optimized';
+  document.getElementById('bl-mode-label').textContent = isOpt ? 'Optimized Flow' : 'Baseline (Current State)';
+  document.getElementById('bl-mode-label').style.color = isOpt ? 'var(--success)' : 'var(--primary)';
+
+  document.getElementById('bl-r-total-cost').textContent = fmt(s.total_annual_cost);
+  const blCpo = s.cost_per_order || (s.total_orders > 0 ? s.total_annual_cost / s.total_orders : 0);
+  document.getElementById('bl-r-cpo').textContent = fmtN(s.total_orders,0) + ' orders/yr · ' + fmt(blCpo) + ' / order';
+  
+  const tot = s.total_annual_cost || 1;
+  const pctTransport = Math.round((s.total_transport_cost / tot) * 100);
+  const pctHandling  = Math.round((s.total_variable_cost / tot) * 100);
+  const pctFixed     = Math.round((s.total_fixed_cost / tot) * 100);
+
+  document.getElementById('bl-r-transport').textContent = fmt(s.total_transport_cost) + ' (' + pctTransport + '%)';
+  document.getElementById('bl-r-handling').textContent  = fmt(s.total_variable_cost)  + ' (' + pctHandling + '%)';
+  document.getElementById('bl-r-fixed').textContent     = fmt(s.total_fixed_cost)     + ' (' + pctFixed + '%)';
+
+  const allDcs = data.dcs || [];
+  const cdcCount = allDcs.filter(d => (d.node_type||'').toLowerCase() === 'cdc').length;
+  const rdcCount = allDcs.filter(d => (d.node_type||'').toLowerCase() !== 'cdc').length;
+  if (document.getElementById('bl-r-cdc-count')) {
+    document.getElementById('bl-r-cdc-count').textContent = cdcCount || '—';
+    document.getElementById('bl-r-rdc-count').textContent = rdcCount || '—';
+  }
+  document.getElementById('bl-r-zone-count').textContent = s.zone_count || '—';
+
+  // Facility Utilization summary
+  const utilEl = document.getElementById('bl-r-util-list');
+  if (utilEl && allDcs.length > 0) {
+    console.log('Baseline DCs:', allDcs.map(d => ({name: d.node_name, type: d.node_type, util: d.utilization_pct, orders: d.orders_routed, cap: d.throughput_capacity_daily})));
+    utilEl.innerHTML = allDcs.map(dc => {
+      const util = dc.utilization_pct || 0;
+      const type = (dc.node_type || 'rdc').toLowerCase();
+      const isOver = util > 100;
+      const barColor = isOver ? 'var(--danger)' : util > 85 ? 'var(--warning)' : 'var(--success)';
+      const barW = Math.min(util, 100);
+      const isCdc = type === 'cdc';
+      const typeBg = isCdc ? '#F5F3FF' : 'var(--amber-lt)';
+      const typeColor = isCdc ? '#7C3AED' : 'var(--amber)';
+      const typeLabel = isCdc ? 'SUP' : 'MFG';
+      return `
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span style="font-size:9px;font-weight:600;color:${typeColor};background:${typeBg};padding:1px 4px;border-radius:3px;min-width:28px;text-align:center;">${typeLabel}</span>
+          <span style="font-size:10px;font-weight:500;min-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${dc.node_name}">${dc.node_name}</span>
+          <div style="flex:1;height:5px;background:var(--border);border-radius:3px;overflow:hidden;">
+            <div style="height:100%;width:${barW}%;background:${barColor};border-radius:3px;transition:width 0.3s;"></div>
+          </div>
+          <span style="font-size:10px;font-weight:600;min-width:36px;text-align:right;color:${isOver ? 'var(--danger)' : 'var(--text)'};">${Math.round(util)}%</span>
+        </div>`;
+    }).join('');
+  }
+
+  renderServiceLevel(data);
+
+  const airPct = s.air_share_orders_pct || 0;
+  const roadPct = Math.max(0, 100 - airPct);
+  document.getElementById('bl-r-road-pct').textContent = roadPct.toFixed(1) + '%';
+  document.getElementById('bl-r-air-pct').textContent = airPct.toFixed(1) + '%';
+  document.getElementById('bl-r-road-bar').style.width = roadPct + '%';
+  document.getElementById('bl-r-air-bar').style.width = airPct + '%';
+
+  document.getElementById('bl-empty-state').style.display   = 'none';
+  document.getElementById('bl-results-panel').style.display = 'block';
+  document.getElementById('bl-results-wrap').style.display  = 'block';
+
+  // Flow Change Table — only for optimized flow view, compares against baseline
+  const flowSection = document.getElementById('bl-r-flow-section');
+  if (flowSection) {
+    if (mode === 'optimized' && data.zone_dc_rows && baselineResult) {
+      flowSection.style.display = 'block';
+      document.getElementById('bl-r-flow-table').innerHTML = _buildFlowChangeHTML(
+        data.zone_dc_rows || [],
+        baselineResult.zone_dc_rows || [],
+        data.replenishment_flows || [],
+        baselineResult.replenishment_flows || []
+      );
+    } else {
+      flowSection.style.display = 'none';
+    }
+  }
+}
+
+function onBaselineViewChange(view) {
+  if (baselineResult) drawBaselineMap(baselineResult, view);
+}
+
+function drawBaselineMap(data, view) {
+  clearLayers(blMap, blLayers);
+
+  const dcs           = data.dcs                  || [];
+  const zoneRows      = data.zone_dc_rows          || [];
+  const replenishment = data.replenishment_flows   || [];
+  const bounds        = [];
+
+  const showDCs   = view === 'full' || view === 'dcs';
+  const showZones = view === 'full' || view === 'customers';
+  const showArcs  = view === 'full';
+
+  const cdcDCs = dcs.filter(d => (d.node_type || '').toLowerCase() === 'cdc');
+  const rdcDCs = dcs.filter(d => (d.node_type || '').toLowerCase() !== 'cdc');
+
+  document.getElementById('bl-legend-dc').style.display      = showDCs   ? 'flex':'none';
+  document.getElementById('bl-legend-zone').style.display    = showZones ? 'flex':'none';
+  document.getElementById('bl-legend-arc').style.display     = showArcs  ? 'flex':'none';
+  document.getElementById('bl-legend-arc-air').style.display = showArcs  ? 'flex':'none';
+
+  const maxVol = zoneRows.length ? Math.max(...zoneRows.map(r => r.orders_served || r.total_orders || 1), 1) : 1;
+  const maxRep = replenishment.length ? Math.max(...replenishment.map(r => r.orders), 1) : 1;
+
+  if (showArcs) {
+    replenishment.forEach(r => {
+      const weight = 1.5 + (r.orders / maxRep) * 4;
+      const line = L.polyline(
+        [[r.cdc_lat, r.cdc_lon], [r.rdc_lat, r.rdc_lon]],
+        { color:'#7C3AED', weight, opacity:0.55, dashArray:'8,6' }
+      ).bindPopup(`<b>Replenishment: ${r.cdc} → ${r.rdc}</b><br>Orders: ${fmtN(r.orders,0)}<br>Weight: ${fmtN(r.weight_kg,0)} kg`);
+      line.addTo(blMap);
+      blLayers.push(line);
+    });
+
+    zoneRows.forEach(r => {
+      const dc     = dcs.find(d => d.node_name === r.assigned_dc);
+      const over   = dc && dc.overutilized;
+      const weight = 1.5 + (r.orders_served / maxVol) * 4;
+      const isAir  = r.mode === 'air';
+      const color  = isAir ? '#2563EB' : (over ? '#EF4444' : '#64748B');
+      const line = L.polyline(
+        [[r.latitude, r.longitude], [r.dc_latitude, r.dc_longitude]],
+        { color, weight: isAir ? weight + 0.5 : weight, opacity: isAir ? 0.80 : 0.50 }
+      ).bindPopup(`<b>${r.assigned_dc} → ${r.zone}</b><br>Mode: ${isAir?'✈ Air':'🛣 Road'}<br>Orders: ${fmtN(r.orders_served,0)}<br>Distance: ${r.distance_km} km`);
+      line.addTo(blMap);
+      blLayers.push(line);
+    });
+  }
+
+  if (showZones) {
+    const seen = new Set();
+    zoneRows.forEach(r => {
+      if (seen.has(r.zone)) return;
+      seen.add(r.zone);
+      const zoneTotal = r.zone_total_orders || r.total_orders || 0;
+      const radius = Math.max(5, Math.min(15, Math.sqrt(zoneTotal) * 0.5));
+      const c = L.circleMarker([r.latitude, r.longitude], {
+        radius, color:'#2563EB', fillColor:'#3B82F6', fillOpacity:0.7, weight:1.5
+      }).bindPopup(`<b>Zone: ${r.zone}</b><br>Total orders: ${fmtN(zoneTotal,0)}`);
+      c.addTo(blMap);
+      blLayers.push(c);
+      bounds.push([r.latitude, r.longitude]);
+    });
+  }
+
+  if (showDCs) {
+    rdcDCs.forEach(dc => {
+      const over = dc.overutilized;
+      const bg   = over ? '#DC2626' : '#F59E0B';
+      const icon = getHouseIcon(bg);
+      const mk_rdc_bl = L.marker([dc.latitude, dc.longitude], {icon}).bindPopup(`<b>${dc.node_name}</b> <span style="color:#F59E0B;font-size:10px;">MFG SITE</span>`).addTo(blMap);
+      blLayers.push(mk_rdc_bl);
+      bounds.push([dc.latitude, dc.longitude]);
+    });
+
+    cdcDCs.forEach(dc => {
+      const icon = getHouseIcon('#7C3AED');
+      const mk_cdc_bl = L.marker([dc.latitude, dc.longitude], {icon}).bindPopup(`<b>${dc.node_name}</b> <span style="color:#7C3AED;font-size:10px;">SUPPLIER</span>`).addTo(blMap);
+      blLayers.push(mk_cdc_bl);
+      bounds.push([dc.latitude, dc.longitude]);
+    });
+  }
+
+  if (bounds.length) blMap.fitBounds(bounds, {padding:[50,50]});
+}
+
+function openBaselineResults() {
+  if (!baselineResult && !ofResult) return;
+  const slaDays = parseFloat(document.getElementById('bl-transit-days').value) || 3;
+  if (baselineResult && baselineResult.network_summary) baselineResult.network_summary.max_transit_days = slaDays;
+  if (ofResult && ofResult.network_summary) ofResult.network_summary.max_transit_days = slaDays;
+  localStorage.setItem('netopt_baseline', JSON.stringify(baselineResult || null));
+  localStorage.setItem('netopt_optimized', JSON.stringify(ofResult || null));
+  window.open('baseline_results.html','_blank');
+}
+
+function setCogMode(mode) {
+  document.getElementById('cog-fixed-panel').style.display = mode === 'fixed' ? '' : 'none';
+  document.getElementById('cog-range-panel').style.display = mode === 'range' ? '' : 'none';
+  document.getElementById('cog-mode-fixed').classList.toggle('active', mode === 'fixed');
+  document.getElementById('cog-mode-range').classList.toggle('active', mode === 'range');
+}
+
+async function runCog() {
+  hideAlert('cog-alert');
+  const orderFile = document.getElementById('cog-order-file').files[0] || document.getElementById('bl-order-file').files[0];
+  if (!orderFile) { showAlert('cog-alert','Order data file is required.'); return; }
+
+  const isRange = document.getElementById('cog-mode-range').classList.contains('active');
+  let kFixed, kMin, kMax;
+  if (isRange) {
+    kMin = parseInt(document.getElementById('cog-k-min').value);
+    kMax = parseInt(document.getElementById('cog-k-max').value);
+  } else {
+    kFixed = parseInt(document.getElementById('cog-k').value);
+  }
+
+  const btn  = document.getElementById('cog-run-btn');
+  const spin = document.getElementById('cog-spinner');
+  btn.disabled = true;
+  spin.classList.add('show');
+
+  try {
+    if (isRange) {
+      const cogMeta = document.getElementById('cog-meta-file').files[0];
+      const cogHorizon = parseInt(document.getElementById('cog-horizon').value) || 5;
+      const results = [];
+      for (let k = kMin; k <= kMax; k++) {
+        const fd = new FormData();
+        fd.append('file', orderFile);
+        fd.append('num_warehouses', k);
+        fd.append('planning_horizon_years', cogHorizon);
+        if (cogMeta) fd.append('zone_metadata_file', cogMeta);
+        const res  = await fetch(`${API}/optimize`, {method:'POST', body:fd});
+        const data = await res.json();
+        if (!res.ok) { showAlert('cog-alert', data.detail || 'Server error.'); return; }
+        results.push({k, ...data});
+      }
+
+      const dists = results.map(r => r.total_weighted_distance_km);
+      let elbowK  = kMin;
+      let elbowConfidence = 'medium';
+      if (dists.length >= 3) {
+        const improvements = dists.slice(0,-1).map((d,i) => d - dists[i+1]);
+        const secondDerivs = improvements.slice(0,-1).map((d,i) => d - improvements[i+1]);
+        const meanDrop     = improvements.reduce((a,b) => a + Math.abs(b), 0) / improvements.length;
+        const spike        = Math.max(...secondDerivs);
+        const elbowStrength = spike / Math.max(meanDrop, 0.01);
+        if (elbowStrength < 1.5) { elbowK = null; elbowConfidence = 'low'; }
+        else { const maxIdx = secondDerivs.indexOf(spike); elbowK = kMin + maxIdx + 1; elbowConfidence = elbowStrength > 3 ? 'high' : 'medium'; }
+      } else if (dists.length === 2) {
+        elbowK = dists[1] < dists[0] * 0.8 ? kMax : kMin;
+      }
+      const best = (elbowK != null && results.find(r => r.k === elbowK)) || results[results.length-1];
+      best._range_results = results; best._elbow_k = elbowK; best._elbow_confidence = elbowConfidence;
+      cogResult = best;
+      renderCog(best);
+    } else {
+      const fd = new FormData();
+      fd.append('file', orderFile);
+      fd.append('num_warehouses', kFixed);
+      fd.append('planning_horizon_years', parseInt(document.getElementById('cog-horizon').value) || 5);
+      const cogMeta = document.getElementById('cog-meta-file').files[0];
+      if (cogMeta) fd.append('zone_metadata_file', cogMeta);
+      const res  = await fetch(`${API}/optimize`, {method:'POST', body:fd});
+      const data = await res.json();
+      if (!res.ok) { showAlert('cog-alert', data.detail || 'Server error.'); return; }
+      cogResult = data;
+      renderCog(data);
+    }
+  } catch(e) {
+    showAlert('cog-alert', 'Error: ' + (e.message || e) + ' — Is uvicorn running on port 8000?');
+  } finally {
+    btn.disabled = false;
+    spin.classList.remove('show');
+  }
+}
+
+function renderCog(data) {
+  const facilities  = data.facilities  || [];
+  const assignments = data.assignments || [];
+  const isRange     = !!(data._range_results && data._elbow_k);
+
+  clearLayers(cogMap, cogLayers);
+  const bounds = [];
+
+  assignments.forEach(pt => {
+    const dc = facilities[pt.cluster_id];
+    if (!dc) return;
+    const weight = 1.5 + (Math.sqrt(pt.demand || 1) * 0.15); 
+    const line = L.polyline([[pt.lat, pt.lon], [dc.lat, dc.lon]], { color: '#64748B', weight: weight, opacity: 0.50 }).addTo(cogMap);
+    cogLayers.push(line);
+  });
+
+  assignments.forEach(pt => {
+    const r = Math.max(4, Math.min(13, Math.sqrt(pt.demand||1)*0.5));
+    const c = L.circleMarker([pt.lat, pt.lon], { radius: r, color: '#2563EB', fillColor: '#3B82F6', fillOpacity: 0.7, weight: 1.5 }).addTo(cogMap);
+    cogLayers.push(c);
+  });
+
+  facilities.forEach((f, i) => {
+    const icon = getHouseIcon('#0D9E6E'); 
+    const mk = L.marker([f.lat, f.lon], {icon}).addTo(cogMap);
+    cogLayers.push(mk);
+    bounds.push([f.lat, f.lon]);
+  });
+
+  if (bounds.length) cogMap.fitBounds(bounds, {padding:[60,60]});
+  document.getElementById('cog-legend').style.display = 'block';
+
+  const totalDemand = data.total_demand || assignments.reduce((s,a)=>s+(a.original_demand||a.demand||0),0);
+  const locEl = document.getElementById('cog-r-locations');
+  locEl.innerHTML = facilities.map((f,i) => {
+    const demandPct = totalDemand > 0 ? Math.round((f.cluster_original_demand || f.cluster_demand || 0)/totalDemand*100) : 0;
+    return `<div style="border:1px solid var(--border);border-radius:var(--radius-sm);padding:9px 11px;background:var(--bg);"><div style="display:flex;align-items:center;gap:7px;margin-bottom:6px;"><div style="width:20px;height:20px;border-radius:50%;background:#0D9E6E;color:#fff;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${i+1}</div><span style="font-size:12px;font-weight:600;">Facility ${i+1}</span><span style="margin-left:auto;font-size:11px;font-weight:600;color:#0D9E6E;">${demandPct}%</span></div><div style="font-size:10px;color:var(--muted);line-height:1.8;"><div>${fmtN(f.cluster_original_demand || f.cluster_demand || 0,0)} orders</div><div style="font-family:monospace;font-size:9px;margin-top:2px;">${Number(f.lat).toFixed(4)}°N, ${Number(f.lon).toFixed(4)}°E</div></div></div>`;
+  }).join('');
+
+  document.getElementById('cog-r-wtd-dist').textContent = fmtN(data.total_weighted_distance_km || 0, 0) + ' km·orders';
+
+  const elbowWrap = document.getElementById('cog-r-elbow-wrap');
+  if (isRange && data._range_results) {
+    elbowWrap.style.display = 'block';
+    if (data._elbow_k == null) document.getElementById('cog-r-elbow-rec').innerHTML = `No clear elbow`;
+    else document.getElementById('cog-r-elbow-rec').innerHTML = `Recommended <b>K = ${data._elbow_k}</b>`;
+    const results = data._range_results;
+    const maxDist = Math.max(...results.map(r => r.total_weighted_distance_km));
+    document.getElementById('cog-r-elbow-chart').innerHTML = results.map(r => {
+      const h = Math.round((r.total_weighted_distance_km / maxDist) * 72);
+      const bg = (data._elbow_k != null && r.k === data._elbow_k) ? 'var(--primary)' : 'var(--border)';
+      return `<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:72px;"><div style="width:100%;height:${h}px;background:${bg};border-radius:3px 3px 0 0;"></div></div>`;
+    }).join('');
+    document.getElementById('cog-r-elbow-labels').innerHTML = results.map(r => {
+      const isElbow = data._elbow_k != null && r.k === data._elbow_k;
+      return `<div style="flex:1;text-align:center;font-size:9px;color:${isElbow?'var(--primary)':'var(--muted)'};font-weight:${isElbow?'600':'400'};">K=${r.k}${isElbow?' ★':''}</div>`;
+    }).join('');
+  } else {
+    elbowWrap.style.display = 'none';
+  }
+
+  document.getElementById('cog-empty-state').style.display   = 'none';
+  document.getElementById('cog-results-panel').style.display = 'block';
+}
+
+function setNdMode(mode) {
+  document.getElementById('nd-fixed-panel').style.display = mode === 'fixed' ? '' : 'none';
+  document.getElementById('nd-range-panel').style.display = mode === 'range' ? '' : 'none';
+  document.getElementById('nd-mode-fixed').classList.toggle('active', mode === 'fixed');
+  document.getElementById('nd-mode-range').classList.toggle('active', mode === 'range');
+}
+
+async function runNetworkDesign() {
+  hideAlert('nd-alert');
+  const ndwDiv = document.getElementById('nd-warnings'); if(ndwDiv) ndwDiv.innerHTML = '';
+
+  const orderFile     = document.getElementById('nd-order-file').files[0] || document.getElementById('bl-order-file').files[0];
+  const existingFile  = document.getElementById('nd-existing-file').files[0] || document.getElementById('bl-existing-file').files[0];
+  const candidateFile = document.getElementById('nd-candidate-file').files[0];
+  const flexeFile     = document.getElementById('nd-flexe-file').files[0];
+  const rateFile      = document.getElementById('nd-rate-file').files[0] || document.getElementById('bl-rate-file').files[0];
+
+  if (!orderFile)     { showAlert('nd-alert','Order data file is required.');     return; }
+  if (!existingFile)  { showAlert('nd-alert','Existing Facilities file is required.');    return; }
+  if (!candidateFile) { showAlert('nd-alert','Candidate Facilities file is required.');   return; }
+  if (!rateFile)      { showAlert('nd-alert','Rate card file is required.');      return; }
+
+  const transitDays = parseFloat(document.getElementById('nd-transit-days').value);
+  if (isNaN(transitDays) || transitDays <= 0) {
+    showAlert('nd-alert','Max transit days must be greater than 0.'); return;
+  }
+
+  const btn  = document.getElementById('nd-run-btn');
+  const spin = document.getElementById('nd-spinner');
+  btn.disabled = true;
+  spin.classList.add('show');
+
+  try {
+    const fd = new FormData();
+    fd.append('order_file',        orderFile);
+    fd.append('existing_dc_file',  existingFile);
+    fd.append('candidate_dc_file', candidateFile);
+    const _ndBom = document.getElementById('nd-bom-file');
+    if (_ndBom && _ndBom.files[0]) fd.append('bom_file', _ndBom.files[0]);
+    if (flexeFile) fd.append('flexe_dc_file', flexeFile);
+    fd.append('rate_card_file',    rateFile);
+    fd.append('max_transit_days',  transitDays);
+    fd.append('sla_target',        (parseFloat(document.getElementById('nd-sla-target').value) || 95) / 100);
+    fd.append('planning_horizon_years', parseInt(document.getElementById('nd-horizon').value) || 5);
+    fd.append('dc_economic_life_years', parseInt(document.getElementById('nd-economic-life').value) || 15);
+    fd.append('max_utilization_pct', parseFloat(document.getElementById('nd-max-util').value) || 85);
+    
+    const isRange = document.getElementById('nd-mode-range').classList.contains('active');
+    if (isRange) {
+      fd.append('min_new_cdc', parseInt(document.getElementById('nd-min-new-cdc').value) || 0);
+      fd.append('max_new_cdc', parseInt(document.getElementById('nd-max-new-cdc').value) || 2);
+      fd.append('min_new_rdc', parseInt(document.getElementById('nd-min-new-rdc').value) || 0);
+      fd.append('max_new_rdc', parseInt(document.getElementById('nd-max-new-rdc').value) || 3);
+    } else {
+      fd.append('fixed_new_cdc', parseInt(document.getElementById('nd-fixed-new-cdc').value) || 1);
+      fd.append('fixed_new_rdc', parseInt(document.getElementById('nd-fixed-new-rdc').value) || 2);
+    }
+
+    const metaFile = document.getElementById('nd-meta-file').files[0];
+    if (metaFile) fd.append('zone_metadata_file', metaFile);
+
+    const res  = await fetch(`${API}/optimize-network-me`, {method:'POST', body:fd});
+    const data = await res.json();
+
+    if (!res.ok) { showAlert('nd-alert', data.detail || 'Server error.'); return; }
+    if (data.status !== 'Optimal') {
+      showAlert('nd-alert', '⚠ Infeasible: ' + (data.infeasibility || 'No solution found.')); return;
+    }
+
+    // Merge CDCs and RDCs for the right-panel renderer
+    data.opened_dcs = [...(data.opened_cdcs || []), ...(data.opened_rdcs || [])];
+    data.closed_dcs = [...(data.closed_cdcs || []), ...(data.closed_rdcs || [])];
+
+    ndResult = data;
+    renderNetworkRightPanel(data);
+    drawNetworkMap(data);
+    document.getElementById('nd-legend').style.display = 'block';
+
+    if (data.warnings && data.warnings.length > 0) {
+      const ndwDiv2 = document.getElementById('nd-warnings');
+      if (ndwDiv2) {
+        ndwDiv2.innerHTML = data.warnings.map(w => '<div class="alert alert-warning show" style="margin-bottom:4px;">\u26a0 ' + w + '</div>').join('');
+      }
+    }
+  } catch(e) {
+    showAlert('nd-alert', 'Error: ' + (e.message || e) + ' — Is uvicorn running on port 8000?');
+  } finally {
+    btn.disabled = false;
+    spin.classList.remove('show');
+  }
+}
+
+function renderNetworkRightPanel(data) {
+  const cs     = data.cost_summary    || {};
+  const ss     = data.service_summary || {};
+  const zoneAssignments = data.zone_assignments || [];
+
+  // Use the already-separated backend arrays directly — avoids misclassification
+  // when merging then re-filtering by node_type (candidate "any" nodes have ambiguous types)
+  const cdcs       = data.opened_cdcs  || [];
+  const rdcs       = data.opened_rdcs  || [];
+  const closedCdcs = data.closed_cdcs  || [];
+  const closedRdcs = data.closed_rdcs  || [];
+  const allDcs     = [...cdcs, ...rdcs];
+
+  document.getElementById('nd-empty-state').style.display   = 'none';
+  document.getElementById('nd-results-panel').style.display = 'block';
+
+  // Network counts — show breakdown (existing kept + new)
+  const newCdcs  = cdcs.filter(d => d.dc_type === 'candidate').length;
+  const keptCdcs = cdcs.length - newCdcs;
+  const newRdcs  = rdcs.filter(d => d.dc_type === 'candidate').length;
+  const keptRdcs = rdcs.length - newRdcs;
+  // Total unique zones from assignments
+  const nZones   = new Set(zoneAssignments.map(z => z.zone)).size || 0;
+
+  const cdcCountEl = document.getElementById('nd-r-cdc-count');
+  const rdcCountEl = document.getElementById('nd-r-rdc-count');
+  cdcCountEl.textContent = cdcs.length || '—';
+  rdcCountEl.textContent = rdcs.length || '—';
+  document.getElementById('nd-r-zone-count').textContent = nZones || '—';
+
+  // Add sub-labels showing breakdown
+  const cdcSub = cdcCountEl.parentElement.querySelector('.nd-count-sub');
+  const rdcSub = rdcCountEl.parentElement.querySelector('.nd-count-sub');
+  if (!cdcSub) {
+    cdcCountEl.parentElement.insertAdjacentHTML('beforeend',
+      `<div class="nd-count-sub" style="font-size:8px;color:#7C3AED;margin-top:1px;opacity:0.7;">${keptCdcs} kept${newCdcs ? ' + ' + newCdcs + ' new' : ''}${closedCdcs.length ? ' · ' + closedCdcs.length + ' closed' : ''}</div>`);
+  } else {
+    cdcSub.textContent = `${keptCdcs} kept${newCdcs ? ' + ' + newCdcs + ' new' : ''}${closedCdcs.length ? ' · ' + closedCdcs.length + ' closed' : ''}`;
+  }
+  if (!rdcSub) {
+    rdcCountEl.parentElement.insertAdjacentHTML('beforeend',
+      `<div class="nd-count-sub" style="font-size:8px;color:var(--amber);margin-top:1px;opacity:0.7;">${keptRdcs} kept${newRdcs ? ' + ' + newRdcs + ' new' : ''}${closedRdcs.length ? ' · ' + closedRdcs.length + ' closed' : ''}</div>`);
+  } else {
+    rdcSub.textContent = `${keptRdcs} kept${newRdcs ? ' + ' + newRdcs + ' new' : ''}${closedRdcs.length ? ' · ' + closedRdcs.length + ' closed' : ''}`;
+  }
+
+  // Cost summary
+  document.getElementById('nd-r-total-cost').textContent = fmt(cs.total_annual_cost);
+  const baseOrders = cs.total_orders_annual_base || cs.total_orders_annual || cs.total_orders || 1;
+  document.getElementById('nd-r-cpo').textContent = fmtN(baseOrders,0) + ' orders/yr · ' + fmt(cs.cost_per_order) + ' / order';
+
+  const tot = cs.total_annual_cost || 1;
+  const pctTransport = Math.round((cs.total_transport / tot) * 100);
+  const pctHandling  = Math.round((cs.total_handling / tot) * 100);
+  const pctFixed     = Math.round((cs.total_fixed / tot) * 100);
+
+  document.getElementById('nd-r-transport').textContent = fmt(cs.total_transport) + ' (' + pctTransport + '%)';
+  document.getElementById('nd-r-handling').textContent  = fmt(cs.total_handling)  + ' (' + pctHandling + '%)';
+  document.getElementById('nd-r-fixed').textContent     = fmt(cs.total_fixed)     + ' (' + pctFixed + '%)';
+
+  // Show opening/closure/flexe costs when non-zero
+  if (cs.total_opening > 0) {
+    document.getElementById('nd-r-opening-row').style.display = 'flex';
+    document.getElementById('nd-r-opening').textContent = fmt(cs.total_opening);
+  } else { document.getElementById('nd-r-opening-row').style.display = 'none'; }
+  if (cs.total_closure > 0) {
+    document.getElementById('nd-r-closure-row').style.display = 'flex';
+    document.getElementById('nd-r-closure').textContent = fmt(cs.total_closure);
+  } else { document.getElementById('nd-r-closure-row').style.display = 'none'; }
+  if (cs.total_flexe > 0) {
+    document.getElementById('nd-r-flexe-row').style.display = 'flex';
+    document.getElementById('nd-r-flexe').textContent = fmt(cs.total_flexe);
+  } else { document.getElementById('nd-r-flexe-row').style.display = 'none'; }
+
+  // Dynamic SLA tiers (like baseline)
+  const slListEl = document.getElementById('nd-r-sl-list');
+  if (slListEl && zoneAssignments.length > 0) {
+    const totalOrders = zoneAssignments.reduce((s, z) => s + (z.orders_served || 0), 0);
+    const allTiers = [1, 2, 3, 5, 7, 10, 14, 21, 30];
+    const slaThreshold = ss.max_transit_days || parseFloat(document.getElementById('nd-transit-days').value) || 3;
+    const rows = [];
+    let reached100 = false;
+    for (const d of allTiers) {
+      if (reached100) break;
+      const withinOrders = zoneAssignments.filter(z => z.transit_days <= d).reduce((s, z) => s + (z.orders_served || 0), 0);
+      const pct = totalOrders > 0 ? Math.round(withinOrders / totalOrders * 1000) / 10 : 0;
+      const isSla = (d === slaThreshold || d === Math.round(slaThreshold));
+      const bg = isSla ? (pct >= 90 ? 'var(--success)' : 'var(--danger)') : 'var(--primary)';
+      const labelStyle = isSla ? 'font-size:11px;font-weight:600;color:var(--text);' : 'font-size:11px;color:var(--muted);';
+      const rowStyle = isSla ? 'display:flex;align-items:center;justify-content:space-between;padding-left:6px;border-left:2px solid var(--primary);' : 'display:flex;align-items:center;justify-content:space-between;';
+      const dayLabel = `${d} day${d === 1 ? '' : 's'}`;
+      rows.push(`<div style="${rowStyle}">
+        <span style="${labelStyle}">Within ${dayLabel}${isSla ? ' <span style="font-size:9px;font-weight:600;color:var(--primary);">(SLA)</span>' : ''}</span>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <div style="width:80px;height:5px;background:var(--border);border-radius:3px;overflow:hidden;">
+            <div style="height:100%;background:${bg};border-radius:3px;width:${pct}%;transition:width 0.4s;"></div>
+          </div>
+          <span style="font-size:11px;font-weight:600;min-width:32px;text-align:right;">${pct}%</span>
+        </div>
+      </div>`);
+      if (pct >= 100) reached100 = true;
+    }
+    slListEl.innerHTML = rows.join('');
+  }
+
+  // Facility Utilization bars
+  const utilEl = document.getElementById('nd-r-util-list');
+  if (utilEl && allDcs.length > 0) {
+    utilEl.innerHTML = allDcs.map(dc => {
+      const util = dc.utilization_pct || 0;
+      const type = (dc.node_type || 'rdc').toLowerCase();
+      const isNew = dc.dc_type === 'candidate';
+      const isCdc = type === 'cdc';
+      const barColor = util > 100 ? 'var(--danger)' : util > 85 ? 'var(--warning)' : 'var(--success)';
+      const barW = Math.min(util, 100);
+      const typeBg = isCdc ? '#F5F3FF' : 'var(--amber-lt)';
+      const typeColor = isCdc ? '#7C3AED' : 'var(--amber)';
+      const typeLabel = isCdc ? 'SUP' : 'MFG';
+      const newBadge = isNew ? ' <span style="font-size:8px;color:var(--success);font-weight:700;">NEW</span>' : '';
+      return `<div style="display:flex;align-items:center;gap:6px;">
+        <span style="font-size:9px;font-weight:600;color:${typeColor};background:${typeBg};padding:1px 4px;border-radius:3px;min-width:28px;text-align:center;">${typeLabel}</span>
+        <span style="font-size:10px;font-weight:500;min-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${dc.node_name}">${dc.node_name}${newBadge}</span>
+        <div style="flex:1;height:5px;background:var(--border);border-radius:3px;overflow:hidden;">
+          <div style="height:100%;width:${barW}%;background:${barColor};border-radius:3px;transition:width 0.3s;"></div>
+        </div>
+        <span style="font-size:10px;font-weight:600;min-width:36px;text-align:right;color:${util > 100 ? 'var(--danger)' : 'var(--text)'};">${Math.round(util)}%</span>
+      </div>`;
+    }).join('');
+  }
+
+  // Topology details — reuse counts from above
+  const cdcListEl = document.getElementById('nd-r-cdc-list');
+  const cdcOpenRows = cdcs.map(c => {
+    const isNew = c.dc_type === 'candidate';
+    const badge = isNew ? '<span style="font-size:9px;background:#DCFCE7;color:var(--success);padding:1px 5px;border-radius:4px;font-weight:600;">NEW</span>' : '';
+    return `<div style="display:flex;align-items:center;justify-content:space-between;background:${isNew ? '#F0FDF4' : '#F5F3FF'};border:1px solid ${isNew ? '#BBF7D0' : '#DDD6FE'};border-radius:var(--radius-sm);padding:6px 10px;">
+       <div style="display:flex;align-items:center;gap:6px;">
+         <span style="font-size:14px;">⬡</span>
+         <span style="font-size:11px;font-weight:600;color:${isNew ? 'var(--success)' : '#7C3AED'};">${c.node_name}</span>
+         ${badge}
+       </div>
+       <div style="text-align:right;">
+         <div style="font-size:10px;color:var(--muted);">Fixed: ${fmt(c.fixed_cost||0)}</div>
+       </div>
+     </div>`;
+  });
+  const cdcClosedRows = closedCdcs.map(dc => `<div style="background:#FEF2F2;border:1px solid #FECACA;border-radius:var(--radius-sm);padding:6px 10px;opacity:0.8;">
+      <div style="display:flex;align-items:center;gap:4px;">
+        <span style="font-size:14px;opacity:0.5;">⬡</span>
+        <span style="font-size:11px;font-weight:600;color:var(--danger);">${dc.node_name}</span>
+        <span style="font-size:9px;background:#FEE2E2;color:var(--danger);padding:1px 5px;border-radius:4px;font-weight:600;">CLOSED</span>
+      </div>
+    </div>`);
+  cdcListEl.innerHTML = [...cdcOpenRows, ...cdcClosedRows].join('') || '<div style="font-size:11px;color:var(--muted);">No Suppliers</div>';
+
+  document.getElementById('nd-r-rdc-counts').innerHTML = `
+    ${keptRdcs  > 0 ? `<div style="padding:3px 8px;background:#FFFBEB;border:1px solid #FDE68A;border-radius:20px;font-size:10px;font-weight:600;color:var(--amber);">✓ ${keptRdcs} kept</div>` : ''}
+    ${newRdcs   > 0 ? `<div style="padding:3px 8px;background:#F0FDF4;border:1px solid #BBF7D0;border-radius:20px;font-size:10px;font-weight:600;color:var(--success);">+ ${newRdcs} new</div>` : ''}
+    ${closedRdcs.length > 0 ? `<div style="padding:3px 8px;background:#FEF2F2;border:1px solid #FECACA;border-radius:20px;font-size:10px;font-weight:600;color:var(--danger);">✕ ${closedRdcs.length} closed</div>` : ''}`;
+
+  const rdcListEl = document.getElementById('nd-r-rdc-list');
+  const rdcRows = rdcs.map(dc => {
+    const isNew  = dc.dc_type === 'candidate';
+    const util   = dc.utilization_pct || 0;
+    const uCol   = util > 90 ? 'var(--danger)' : util > 70 ? 'var(--amber)' : 'var(--success)';
+    const bg     = isNew ? '#F0FDF4' : 'var(--bg)';
+    const border = isNew ? '#BBF7D0' : 'var(--border)';
+    const badge  = isNew ? `<span style="font-size:9px;background:#DCFCE7;color:var(--success);padding:1px 5px;border-radius:4px;font-weight:600;">NEW</span>` : '';
+    return `<div style="background:${bg};border:1px solid ${border};border-radius:var(--radius-sm);padding:6px 10px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div style="display:flex;align-items:center;gap:4px;">
+          <span style="font-size:12px;">🏭</span>
+          <span style="font-size:11px;font-weight:600;">${dc.node_name}</span>
+          ${badge}
+        </div>
+        <span style="font-size:10px;color:${uCol};font-weight:600;">${util}%</span>
+      </div>
+    </div>`;
+  });
+
+  const closedRows = closedRdcs.map(dc => `<div style="background:#FEF2F2;border:1px solid #FECACA;border-radius:var(--radius-sm);padding:6px 10px;opacity:0.8;">
+      <div style="display:flex;align-items:center;gap:4px;">
+        <span style="font-size:12px;color:var(--danger);">✕</span>
+        <span style="font-size:11px;font-weight:600;color:var(--danger);">${dc.node_name}</span>
+        <span style="font-size:9px;background:#FEE2E2;color:var(--danger);padding:1px 5px;border-radius:4px;font-weight:600;">CLOSED</span>
+      </div>
+    </div>`);
+
+  rdcListEl.innerHTML = [...rdcRows, ...closedRows].join('') || '<div style="font-size:11px;color:var(--muted);">No Mfg Site changes</div>';
+
+  // Distance & Transit
+  document.getElementById('nd-r-avg-dist').textContent    = fmtN(ss.avg_distance_km||0,0);
+  document.getElementById('nd-r-avg-transit').textContent = fmtN(ss.avg_transit_days||0,1);
+
+  // Mode mix — try top-level first, then cost_summary fallback
+  const ndAirPct  = data.air_share_orders_pct || (cs.air_share_orders_pct) || 0;
+  const ndRoadPct = Math.max(0, 100 - ndAirPct);
+  document.getElementById('nd-r-road-pct').textContent    = ndRoadPct.toFixed(1) + '%';
+  document.getElementById('nd-r-air-pct').textContent     = ndAirPct.toFixed(1) + '%';
+  document.getElementById('nd-r-road-bar').style.width    = ndRoadPct + '%';
+  document.getElementById('nd-r-air-bar').style.width     = ndAirPct + '%';
+
+  document.getElementById('nd-results-btn-wrap').style.display = 'block';
+
+  // Site Status Table (Before → After)
+  const siteStatusEl = document.getElementById('nd-r-site-status');
+  if (siteStatusEl) {
+    siteStatusEl.innerHTML = _buildSiteStatusHTML(cdcs, closedCdcs, rdcs, closedRdcs);
+  }
+
+  // Flow Change Table — compares network optimized flow against baseline
+  const flowTableEl = document.getElementById('nd-r-flow-table');
+  if (flowTableEl) {
+    const baseRows = baselineResult ? (baselineResult.zone_dc_rows || []) : [];
+    const baseReplen = baselineResult ? (baselineResult.replenishment_flows || []) : [];
+    const replenFlows = data.replenishment_flows || [];
+    flowTableEl.innerHTML = _buildFlowChangeHTML(zoneAssignments, baseRows, replenFlows, baseReplen);
+  }
+
+  // Debug counters — temporary, helps diagnose double-counting
+  if (data.debug_counts) {
+    const dc = data.debug_counts;
+    console.log('Network Optimizer Debug:', dc);
+    const debugEl = document.getElementById('nd-r-debug');
+    if (debugEl) {
+      debugEl.innerHTML = `<details style="font-size:9px;color:var(--muted);margin-top:8px;">
+        <summary style="cursor:pointer;font-weight:600;">Debug Counts</summary>
+        <div style="margin-top:4px;line-height:1.8;">
+          opened_cdcs: ${dc.opened_cdcs} → ${(dc.opened_cdc_names||[]).join(', ')}<br>
+          closed_cdcs: ${dc.closed_cdcs} → ${(dc.closed_cdc_names||[]).join(', ')}<br>
+          opened_rdcs: ${dc.opened_rdcs} → ${(dc.opened_rdc_names||[]).join(', ')}<br>
+          closed_rdcs: ${dc.closed_rdcs} → ${(dc.closed_rdc_names||[]).join(', ')}
+        </div>
+      </details>`;
+    }
+  }
+}
+
+function drawNetworkMap(data) {
+  clearLayers(ndMap, ndLayers);
+  const view = document.getElementById('nd-view-select').value;
+
+  const zoneAssign  = data.zone_assignments || [];
+  const replenFlows = data.replenishment_flows || [];
+  const bounds      = [];
+
+  const showFull  = view === 'full';
+  const showDcs   = view === 'full' || view === 'dcs';
+  const showZones = view === 'full' || view === 'zones';
+
+  const cdcs    = data.opened_cdcs || [];
+  const rdcsOpen = data.opened_rdcs || [];
+  const flexes  = rdcsOpen.filter(d => (d.node_type||'').toLowerCase() === 'flexi' || d.is_flexe);
+  const rdcs    = rdcsOpen.filter(d => {
+    const t = (d.node_type||'').toLowerCase();
+    return t !== 'flexi' && !d.is_flexe;
+  });
+  const closedDcs = [...(data.closed_cdcs || []), ...(data.closed_rdcs || [])];
+
+  const maxOrders = zoneAssign.length ? Math.max(...zoneAssign.map(z => z.total_orders || 1), 1) : 1;
+  const maxRep    = replenFlows.length ? Math.max(...replenFlows.map(r => r.orders), 1) : 1;
+
+  if (showFull) {
+    replenFlows.forEach(r => {
+      const weight = 1.5 + (r.orders / maxRep) * 4;
+      const line = L.polyline([[r.cdc_lat, r.cdc_lon], [r.rdc_lat, r.rdc_lon]], { color:'#7C3AED', weight, opacity:0.55, dashArray:'8,6' }).addTo(ndMap);
+      ndLayers.push(line);
+    });
+
+    zoneAssign.forEach(z => {
+      const isAir   = z.mode === 'air';
+      const weight  = 1.5 + (z.total_orders / maxOrders) * 3.5;
+      const color   = isAir ? '#2563EB' : '#64748B';
+      const opacity = z.within_sla ? (isAir ? 0.80 : 0.55) : 0.20;
+      const line = L.polyline([[z.zone_lat, z.zone_lon], [z.dc_lat, z.dc_lon]], { color, weight: isAir ? weight + 0.5 : weight, opacity }).addTo(ndMap);
+      ndLayers.push(line);
+    });
+  }
+
+  if (showZones) {
+    const seenZones = new Set();
+    zoneAssign.forEach(z => {
+      if (seenZones.has(z.zone)) return;
+      seenZones.add(z.zone);
+      const r = Math.max(5, Math.min(16, Math.sqrt(z.total_orders) * 0.6));
+      const c = L.circleMarker([z.zone_lat, z.zone_lon], { radius:r, color:'#2563EB', fillColor:'#3B82F6', fillOpacity:0.7, weight:1.5 }).addTo(ndMap);
+      ndLayers.push(c);
+      bounds.push([z.zone_lat, z.zone_lon]);
+    });
+  }
+
+  if (showDcs) {
+    cdcs.forEach(dc => {
+      const isNew = dc.dc_type === 'candidate';
+      const bg    = isNew ? '#0D9E6E' : '#7C3AED';
+      const label = isNew ? 'NEW SUPPLIER' : 'SUPPLIER';
+      const icon  = getHouseIcon(bg);
+      const mk_cdc = L.marker([dc.latitude, dc.longitude], {icon})
+        .bindPopup(`<b>${dc.node_name}</b> <span style="color:${bg};font-size:10px;">${label}</span>`).addTo(ndMap);
+      ndLayers.push(mk_cdc);
+      bounds.push([dc.latitude, dc.longitude]);
+    });
+
+    rdcs.forEach(dc => {
+      const isNew = dc.dc_type === 'candidate';
+      const bg    = isNew ? '#0D9E6E' : '#F59E0B';
+      const label = isNew ? 'NEW MFG SITE' : 'MFG SITE';
+      const icon  = getHouseIcon(bg);
+      const mk_rdc = L.marker([dc.latitude, dc.longitude], {icon})
+        .bindPopup(`<b>${dc.node_name}</b> <span style="color:${bg};font-size:10px;">${label}</span><br>Utilization: ${Math.round(dc.utilization_pct || 0)}%`).addTo(ndMap);
+      ndLayers.push(mk_rdc);
+      bounds.push([dc.latitude, dc.longitude]);
+    });
+
+    flexes.forEach(dc => {
+      const icon = getHouseIcon('#334155');
+      const mk_flexe = L.marker([dc.latitude, dc.longitude], {icon})
+        .bindPopup(`<b>${dc.node_name}</b> <span style="color:#334155;font-size:10px;">FLEX</span>`).addTo(ndMap);
+      ndLayers.push(mk_flexe);
+      bounds.push([dc.latitude, dc.longitude]);
+    });
+
+    closedDcs.forEach(dc => {
+      if (!dc.latitude || !dc.longitude) return;
+      const icon = L.divIcon({ className:'', html:`<div style="background:#DC2626;color:#fff;border-radius:8px;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-size:11px;border:2px solid #fff;box-shadow:0 2px 5px rgba(0,0,0,0.2);opacity:0.75;">✕</div>`, iconSize:[26,26], iconAnchor:[13,13] });
+      const mk_closed = L.marker([dc.latitude, dc.longitude], {icon}).addTo(ndMap);
+      ndLayers.push(mk_closed);
+      bounds.push([dc.latitude, dc.longitude]);
+    });
+  }
+
+  if (bounds.length) ndMap.fitBounds(bounds, {padding:[50,50]});
+}
+
+function redrawNetworkMap() {
+  if (ndResult) drawNetworkMap(ndResult);
+}
+
+function openNetworkResults() {
+  if (!ndResult) return;
+  localStorage.setItem('netopt_network', JSON.stringify(ndResult));
+  window.open('network_results.html','_blank');
+}
+
+// ==========================================
+// SIMULATION UI LOGIC
+// ==========================================
+let simModeSelection = 'as-is';
+
+function updateSimUI() {
+  const scenario = document.getElementById('sim-scenario-select').value;
+  const context = document.getElementById('sim-context-select').value;
+  
+  // FIX B9: Reset results panel when parameters change to avoid stale data
+  document.getElementById('sim-results-panel').style.display = 'none';
+  document.getElementById('sim-empty-state').style.display = 'flex';
+  simResult = null;
+  hideAlert('sim-alert');
+
+  // Hide all dynamic panels
+  document.getElementById('sim-panel-shutdown').style.display = 'none';
+  document.getElementById('sim-panel-mode').style.display = 'none';
+  document.getElementById('sim-panel-peak').style.display = 'none';
+  
+  // Show selected panel
+  document.getElementById('sim-panel-' + scenario).style.display = 'block';
+
+  // If shutdown scenario, populate DC list based on the selected base map context
+  if (scenario === 'shutdown') {
+    populateSimDCList();
+  }
+
+  // FIX: Toggle the correct legend based on the selected base map
+  document.getElementById('sim-legend-bl').style.display = 'none';
+  document.getElementById('sim-legend-nd').style.display = 'none';
+  if (context === 'network') {
+    document.getElementById('sim-legend-nd').style.display = 'block';
+  } else {
+    document.getElementById('sim-legend-bl').style.display = 'block';
+  }
+
+  // Pre-load the base map onto the simulation canvas immediately
+  let baseData = null;
+  if (context === 'baseline') baseData = baselineResult;
+  else if (context === 'optimized') baseData = ofResult;
+  else if (context === 'network') baseData = ndResult;
+
+  if (baseData) {
+    drawSimMap(baseData, context);
+  } else {
+    if (simMap) {
+      simMap.eachLayer(layer => {
+        if (layer instanceof L.Marker || layer instanceof L.Polyline || layer instanceof L.CircleMarker) simMap.removeLayer(layer);
+      });
+    }
+  }
+}
+
+function setSimMode(mode) {
+  simModeSelection = mode;
+  document.getElementById('sim-mode-as-is').classList.remove('active');
+  document.getElementById('sim-mode-road').classList.remove('active');
+  document.getElementById('sim-mode-air').classList.remove('active');
+  document.getElementById('sim-mode-' + mode).classList.add('active');
+}
+
+function populateSimDCList() {
+  const context = document.getElementById('sim-context-select').value;
+  let dcs = [];
+  
+  // Pull DCs from the relevant global state based on selected context
+  if (context === 'baseline' && baselineResult && baselineResult.dcs) {
+    dcs = baselineResult.dcs;
+  } else if (context === 'optimized' && ofResult && ofResult.dcs) {
+    dcs = ofResult.dcs;
+  } else if (context === 'network' && ndResult && ndResult.opened_dcs) {
+    dcs = ndResult.opened_dcs;
+  }
+
+  const listContainer = document.getElementById('sim-dc-list');
+  
+  if (!dcs || dcs.length === 0) {
+    listContainer.innerHTML = '<div style="font-size:11px; color:var(--danger); padding:8px; background:var(--danger-lt); border-radius:4px; border:1px solid #FCA5A5;">No data found. Please upload data and run this module first.</div>';
+    return;
+  }
+
+  // Generate HTML for each DC with a toggle switch
+  listContainer.innerHTML = dcs.map(dc => {
+    const name = dc.node_name;
+    const type = (dc.node_type || 'DC').toUpperCase();
+    return `
+      <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 8px; background:var(--bg); border:1px solid var(--border); border-radius:6px;">
+        <div style="display:flex; align-items:center; gap:6px; overflow:hidden;">
+          <span style="font-size:11px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${name}</span>
+          <span style="font-size:9px; background:#E2E8F0; color:#475569; padding:1px 4px; border-radius:3px;">${type}</span>
+        </div>
+        <label class="switch">
+          <input type="checkbox" checked class="sim-dc-toggle" data-dc="${name}">
+          <span class="slider"></span>
+        </label>
+      </div>
+    `;
+  }).join('');
+}
+
+// Hook into the existing switchTab function to refresh UI when entering the Simulation tab
+const originalSwitchTab = switchTab;
+switchTab = function(name, btn) {
+  originalSwitchTab(name, btn);
+  if (name === 'simulation') {
+    updateSimUI();
+  }
+};
+
+// Helper: Parse a single CSV line respecting quoted fields (RFC 4180)
+function _parseCSVLine(line) {
+  const fields = [];
+  let current = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (inQuotes) {
+      if (ch === '"' && i + 1 < line.length && line[i + 1] === '"') {
+        current += '"'; i++; // escaped quote
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        current += ch;
+      }
+    } else {
+      if (ch === '"') { inQuotes = true; }
+      else if (ch === ',') { fields.push(current); current = ''; }
+      else { current += ch; }
+    }
+  }
+  fields.push(current);
+  return fields;
+}
+
+function _serializeCSVField(val) {
+  if (val == null) return '';
+  const s = String(val);
+  if (s.includes(',') || s.includes('"') || s.includes('\n')) {
+    return '"' + s.replace(/"/g, '""') + '"';
+  }
+  return s;
+}
+
+// Helper: Modifies CSV files in the browser to inject our simulation scenarios
+async function processCSV(file, transformFn) {
+  if (!file.name.toLowerCase().endsWith('.csv')) {
+    throw new Error("Simulation requires .csv files to intercept data. Please convert your .xlsx to .csv and upload it in the base tab.");
+  }
+  const text = await file.text();
+  const lines = text.split(/\r?\n/);
+  if (lines.length === 0) return file;
+  
+  const headers = _parseCSVLine(lines[0]).map(h => h.trim());
+  const out = [lines[0]]; // keep header as-is
+  
+  for (let i = 1; i < lines.length; i++) {
+    if (!lines[i].trim()) continue;
+    const vals = _parseCSVLine(lines[i]);
+    const rowObj = {};
+    headers.forEach((h, idx) => rowObj[h] = (idx < vals.length) ? vals[idx] : '');
+    
+    const res = transformFn(rowObj);
+    if (res !== null) {
+      out.push(headers.map(h => _serializeCSVField(res[h])).join(','));
+    }
+  }
+  return new File([out.join('\n')], 'sim_' + file.name, { type: 'text/csv' });
+}
+
+let simResult = null;
+
+async function runSimulation() {
+  hideAlert('sim-alert');
+  const context = document.getElementById('sim-context-select').value;
+  const scenario = document.getElementById('sim-scenario-select').value;
+
+  const isNd = context === 'network';
+  const pfx = isNd ? 'nd' : 'bl';
+  
+  const baseOrderFile = document.getElementById(`${pfx}-order-file`).files[0];
+  const baseExistingFile = document.getElementById(`${pfx}-existing-file`).files[0];
+  const baseRateFile = document.getElementById(`${pfx}-rate-file`).files[0];
+
+  if (!baseOrderFile || !baseExistingFile || !baseRateFile) {
+    showAlert('sim-alert', 'Please upload your files in the Baseline/Network tab first.');
+    return;
+  }
+
+  let baseResultData = null;
+  if (context === 'baseline') baseResultData = baselineResult;
+  else if (context === 'optimized') baseResultData = ofResult;
+  else if (context === 'network') baseResultData = ndResult;
+
+  if (!baseResultData) {
+    showAlert('sim-alert', `Please run the ${context} module first to establish a baseline for comparison.`);
+    return;
+  }
+
+  const btn = document.getElementById('sim-run-btn');
+  const spin = document.getElementById('sim-spinner');
+  btn.disabled = true;
+  spin.classList.add('show');
+
+  try {
+    let simOrderFile = baseOrderFile;
+    let simExistingFile = baseExistingFile;
+
+    // Read Guardrail Checkboxes early so the CSV parser can use them
+    const relaxCap = document.getElementById('sim-relax-cap').checked;
+    const relaxSla = document.getElementById('sim-relax-sla').checked;
+
+    // 1. DATA INTERCEPTION
+    if (scenario === 'shutdown') {
+      const toggles = document.querySelectorAll('.sim-dc-toggle');
+      const closedDcs = Array.from(toggles).filter(t => !t.checked).map(t => t.dataset.dc.toLowerCase());
+      
+      // GUARDRAIL 1: ECHELON COLLAPSE PREVENTION
+      const allDcs = baseResultData.dcs || baseResultData.opened_dcs || [];
+      const totalCdcs = allDcs.filter(d => (d.node_type || '').toLowerCase() === 'cdc').length;
+      const totalRdcs = allDcs.filter(d => (d.node_type || '').toLowerCase() !== 'cdc').length;
+      
+      const closedCdcsCount = allDcs.filter(d => 
+        (d.node_type || '').toLowerCase() === 'cdc' && closedDcs.includes(d.node_name.toLowerCase())
+      ).length;
+      const closedRdcsCount = allDcs.filter(d => 
+        (d.node_type || '').toLowerCase() !== 'cdc' && closedDcs.includes(d.node_name.toLowerCase())
+      ).length;
+      
+      // F-7 Fix: Guard against closing ALL DCs regardless of echelon type
+      const totalDcs = allDcs.length;
+      const totalClosed = closedDcs.length;
+      if (totalClosed >= totalDcs) {
+        throw new Error("Invalid Simulation: You cannot close ALL facilities. At least one must remain open to fulfill orders.");
+      }
+      
+      if (totalCdcs > 0 && closedCdcsCount === totalCdcs) {
+        throw new Error("Invalid Simulation: You cannot close ALL Suppliers. At least one Supplier must remain open to supply raw materials to Mfg Sites.");
+      }
+      if (totalRdcs > 0 && closedRdcsCount === totalRdcs) {
+        throw new Error("Invalid Simulation: You cannot close ALL Mfg Sites. At least one must remain open to fulfill customer orders.");
+      }
+      
+      // F-7 Fix: Warn (but allow) when only 1 DC remains and capacity isn't relaxed
+      const remainingDcs = totalDcs - totalClosed;
+      if (remainingDcs === 1 && !relaxCap) {
+        const proceed = confirm(
+          `Only 1 facility will remain open. This may cause an Infeasible result if that facility lacks capacity.\n\n` +
+          `Consider enabling "Relax Capacity Constraints" in the Guardrails section.\n\nProceed anyway?`
+        );
+        if (!proceed) {
+          btn.disabled = false;
+          spin.classList.remove('show');
+          return;
+        }
+      }
+
+      simExistingFile = await processCSV(baseExistingFile, row => {
+        const name = (row['node_name'] || '').toLowerCase();
+        if (closedDcs.includes(name)) return null; // Drop the DC completely
+        
+        row['closable'] = 'true';
+        
+        // Capacity relaxation is handled by max_utilization_pct = 999% in the
+        // API payload — no need to inflate the raw capacity numbers here.
+        // Keeping real capacity ensures utilization % is reported correctly.
+        
+        return row;
+      });
+  
+    }
+    else if (scenario === 'peak') {
+      const sliderVal = parseFloat(document.getElementById('sim-peak-slider').value);
+      const mult = 1 + (sliderVal / 100);
+      simOrderFile = await processCSV(baseOrderFile, row => {
+        if (row['quantity']) row['quantity'] = (parseFloat(row['quantity']) * mult).toFixed(2);
+        if (row['weight_kg']) row['weight_kg'] = (parseFloat(row['weight_kg']) * mult).toFixed(2);
+        if (row['volume_m3']) row['volume_m3'] = (parseFloat(row['volume_m3']) * mult).toFixed(2);
+        return row;
+      });
+    }
+    else if (scenario === 'mode' && simModeSelection !== 'as-is') {
+      // F-1 Fix: Rewrite the mode column on every order row
+      simOrderFile = await processCSV(baseOrderFile, row => {
+        row['mode'] = simModeSelection;  // 'road' or 'air'
+        return row;
+      });
+    }
+
+    // 2. API PAYLOAD CONSTRUCTION
+    const fd = new FormData();
+    fd.append('order_file', simOrderFile);
+    fd.append('existing_dc_file', simExistingFile);
+    fd.append('rate_card_file', baseRateFile);
+
+    // FIX: Dynamic Rerouting Engine
+    // Even if simulating on the Baseline, we MUST use the flow optimizer 
+    // to intelligently reroute the orphaned orders instead of dropping them.
+    let endpoint = '/optimize-flow'; 
+
+    if (context === 'baseline' || context === 'optimized') {
+      endpoint = '/optimize-flow';
+      
+      // Pull parameters from the Flow UI, default to safe values if empty
+      let transitDays = parseFloat(document.getElementById('bl-transit-days').value) || 3.0;
+      if (relaxSla) transitDays = 30.0; 
+      
+      let utilPct = parseFloat(document.getElementById('bl-max-util').value) || 85;
+      if (relaxCap) utilPct = 999.0; 
+
+      fd.append('max_transit_days', transitDays);
+      fd.append('max_utilization_pct', utilPct);
+
+    } else if (context === 'network') {
+      const candFile = document.getElementById('nd-candidate-file').files[0];
+      const ndRateFile = document.getElementById('nd-rate-file').files[0];
+      if (!candFile) {
+        throw new Error("Candidate Facilities file is required for network simulation. Please ensure it is uploaded in the Network Optimization tab.");
+      }
+      // F-3 Fix: Use the network tab's rate card if the baseline one is missing
+      if (ndRateFile) fd.set('rate_card_file', ndRateFile);
+      
+      endpoint = '/optimize-network-me';
+      fd.append('candidate_dc_file', candFile);
+      
+      let transitDays = parseFloat(document.getElementById('nd-transit-days').value) || 3.0;
+      if (relaxSla) transitDays = 30.0;
+      
+      let utilPct = parseFloat(document.getElementById('nd-max-util').value) || 85;
+      if (relaxCap) utilPct = 999.0;
+
+      fd.append('max_transit_days', transitDays);
+      fd.append('sla_target', (parseFloat(document.getElementById('nd-sla-target').value) || 95) / 100);
+      fd.append('planning_horizon_years', parseInt(document.getElementById('nd-horizon').value) || 5);
+      fd.append('dc_economic_life_years', parseInt(document.getElementById('nd-economic-life').value) || 15);
+      fd.append('max_utilization_pct', utilPct);
+
+      // FIX: Respect Range vs Fixed mode during the Simulation run
+      const isRange = document.getElementById('nd-mode-range').classList.contains('active');
+      if (isRange) {
+        fd.append('min_new_cdc', parseInt(document.getElementById('nd-min-new-cdc').value) || 0);
+        fd.append('max_new_cdc', parseInt(document.getElementById('nd-max-new-cdc').value) || 2);
+        fd.append('min_new_rdc', parseInt(document.getElementById('nd-min-new-rdc').value) || 0);
+        fd.append('max_new_rdc', parseInt(document.getElementById('nd-max-new-rdc').value) || 3);
+      } else {
+        fd.append('fixed_new_cdc', parseInt(document.getElementById('nd-fixed-new-cdc').value) || 1);
+        fd.append('fixed_new_rdc', parseInt(document.getElementById('nd-fixed-new-rdc').value) || 2);
+      }
+    }
+
+    // 3. EXECUTE & RENDER
+    simResult = await apiFetch(`${API}${endpoint}`, { method: 'POST', body: fd });
+    
+    // Diagnostic: log what the backend returned for utilization
+    console.log('=== SIMULATION DEBUG ===');
+    console.log('Endpoint:', endpoint, '| Context:', context, '| Scenario:', scenario);
+    const _simDcs = simResult.dcs || [...(simResult.opened_cdcs||[]),...(simResult.opened_rdcs||[])];
+    console.log('SIM DCs:');
+    _simDcs.forEach(d => console.log('  ', d.node_name, '| type:', d.node_type, '| util:', d.utilization_pct, '| orders:', d.orders_routed, '| cap_daily:', d.throughput_capacity_daily));
+    console.log('BASE DCs:');
+    const _baseDcs = baseResultData.dcs || baseResultData.opened_dcs || [...(baseResultData.opened_cdcs||[]),...(baseResultData.opened_rdcs||[])];
+    _baseDcs.forEach(d => console.log('  ', d.node_name, '| type:', d.node_type, '| util:', d.utilization_pct, '| orders:', d.orders_routed, '| cap_daily:', d.throughput_capacity_daily));
+
+    if (simResult.status && simResult.status !== 'Optimal') {
+      showAlert('sim-alert', '⚠ Simulation Infeasible: ' + (simResult.infeasibility || 'Constraints broken.'));
+      return;
+    }
+
+    renderSimResults(simResult, baseResultData);
+    drawSimMap(simResult, context); // We will write the map logic in the next step!
+
+  } catch(e) {
+    showAlert('sim-alert', 'Error: ' + (e.message || e));
+  } finally {
+    btn.disabled = false;
+    spin.classList.remove('show');
+  }
+}
+
+function renderSimResults(simData, baseData) {
+  document.getElementById('sim-empty-state').style.display = 'none';
+  const panel = document.getElementById('sim-results-panel');
+  panel.style.display = 'flex';
+
+  const s = simData.cost_summary || simData.network_summary || {};
+  const b = baseData.cost_summary || baseData.network_summary || {};
+  const scenario = document.getElementById('sim-scenario-select').value;
+  const context = document.getElementById('sim-context-select').value;
+
+  // ── Helpers ──
+  const delta = (sv, bv) => (sv || 0) - (bv || 0);
+  const pctDelta = (sv, bv) => bv ? (delta(sv, bv) / bv * 100) : 0;
+  const dColor = d => d > 0.5 ? 'var(--danger)' : d < -0.5 ? 'var(--success)' : 'var(--muted)';
+  const dSign = d => d > 0 ? '+' : '';
+  const scenarioLabel = {shutdown:'Facility Shutdown', mode:'Mode Change', peak:'Peak Demand'}[scenario] || scenario;
+  const contextLabel = {baseline:'Baseline', optimized:'Flow Optimized', network:'Network MILP'}[context] || context;
+
+  // ── Cost deltas ──
+  const costD = delta(s.total_annual_cost, b.total_annual_cost);
+  const costPct = pctDelta(s.total_annual_cost, b.total_annual_cost);
+  const transD = delta(s.total_transport_cost || s.total_transport, b.total_transport_cost || b.total_transport);
+  const handD = delta(s.total_variable_cost || s.total_handling, b.total_variable_cost || b.total_handling);
+  const fixD = delta(s.total_fixed_cost || s.total_fixed, b.total_fixed_cost || b.total_fixed);
+  const cpoSim = s.cost_per_order || (s.total_orders > 0 ? (s.total_annual_cost || 0) / s.total_orders : 0);
+  const cpoBase = b.cost_per_order || (b.total_orders > 0 ? (b.total_annual_cost || 0) / b.total_orders : 0);
+  const cpoD = delta(cpoSim, cpoBase);
+
+  // ── SLA ──
+  const slaThresholdDays = context === 'network'
+    ? (parseFloat(document.getElementById('nd-transit-days').value) || 3)
+    : (parseFloat(document.getElementById('bl-transit-days').value) || 3);
+
+  // Zone rows needed for SLA computation and tier comparison
+  const simRows = simData.zone_dc_rows || simData.zone_assignments || [];
+  const baseRows = baseData.zone_dc_rows || baseData.zone_assignments || [];
+  const simTotal = simRows.reduce((a, r) => a + (r.orders_served || 0), 0);
+  const baseTotal = baseRows.reduce((a, r) => a + (r.orders_served || 0), 0);
+
+  // Compute SLA from actual zone row data (most reliable — works for all endpoints)
+  const _computeSla = (rows, threshold) => {
+    let total = 0, within = 0;
+    (rows || []).forEach(r => {
+      const o = r.orders_served || 0;
+      total += o;
+      if ((r.transit_days || 999) <= threshold) within += o;
+    });
+    return total > 0 ? Math.round(within / total * 1000) / 10 : 0;
+  };
+
+  const getSla = (d, rows) => {
+    // Try service_summary first (network optimizer)
+    if (d.service_summary && d.service_summary.service_level_pct_base != null)
+      return d.service_summary.service_level_pct_base;
+    // Otherwise compute directly from zone rows
+    if (rows && rows.length > 0)
+      return _computeSla(rows, slaThresholdDays);
+    return 0;
+  };
+
+  const simSla = getSla(simData, simRows);
+  const baseSla = getSla(baseData, baseRows);
+  const slaDelta = simSla - baseSla;
+
+  // ── SLA tiers comparison ──
+
+  const slaTierHTML = (() => {
+    const tiers = [1,2,3,5,7,10,14,21,30];
+    let rows = '';
+    let reached100 = false;
+    for (const d of tiers) {
+      if (reached100) break;
+      const simW = simRows.filter(r => r.transit_days <= d).reduce((a, r) => a + (r.orders_served || 0), 0);
+      const baseW = baseRows.filter(r => r.transit_days <= d).reduce((a, r) => a + (r.orders_served || 0), 0);
+      const simPct = simTotal > 0 ? Math.round(simW / simTotal * 1000) / 10 : 0;
+      const basePct = baseTotal > 0 ? Math.round(baseW / baseTotal * 1000) / 10 : 0;
+      const dd = simPct - basePct;
+      const isSla = (d === Math.round(slaThresholdDays));
+      const rowBorder = isSla ? 'border-left:2px solid var(--primary);padding-left:6px;' : '';
+      rows += `<div style="display:flex;align-items:center;justify-content:space-between;${rowBorder}">
+        <span style="font-size:10px;${isSla ? 'font-weight:600;color:var(--text);' : 'color:var(--muted);'}">${d}d${isSla ? ' (SLA)' : ''}</span>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span style="font-size:10px;color:var(--muted);">${basePct}%</span>
+          <span style="font-size:10px;">→</span>
+          <span style="font-size:10px;font-weight:600;">${simPct}%</span>
+          <span style="font-size:9px;font-weight:600;color:${dColor(-dd)};min-width:28px;text-align:right;">${dSign(dd)}${dd.toFixed(1)}</span>
+        </div>
+      </div>`;
+      if (simPct >= 100 && basePct >= 100) reached100 = true;
+    }
+    return rows;
+  })();
+
+  // ── Network status ──
+  const simDcs = simData.dcs || simData.opened_dcs || [...(simData.opened_cdcs||[]), ...(simData.opened_rdcs||[])];
+  const baseDcs = baseData.dcs || baseData.opened_dcs || [...(baseData.opened_cdcs||[]), ...(baseData.opened_rdcs||[])];
+  const maxUtil = simDcs.length ? Math.max(...simDcs.map(d => d.utilization_pct || 0)) : 0;
+  const overUtilDcs = simDcs.filter(d => (d.utilization_pct || 0) > 100);
+  const highUtilDcs = simDcs.filter(d => (d.utilization_pct || 0) > 85 && (d.utilization_pct || 0) <= 100);
+
+  // ── DC utilization bars ──
+  const utilHTML = simDcs.map(dc => {
+    const util = dc.utilization_pct || 0;
+    const type = (dc.node_type || 'rdc').toUpperCase();
+    const barColor = util > 100 ? 'var(--danger)' : util > 85 ? 'var(--warning)' : 'var(--success)';
+    const barW = Math.min(util, 100);
+    return `<div style="display:flex;align-items:center;gap:5px;">
+      <span style="font-size:9px;font-weight:600;color:var(--muted);min-width:70px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${dc.node_name}">${dc.node_name}</span>
+      <div style="flex:1;height:4px;background:var(--border);border-radius:2px;overflow:hidden;">
+        <div style="height:100%;width:${barW}%;background:${barColor};border-radius:2px;"></div>
+      </div>
+      <span style="font-size:9px;font-weight:600;min-width:28px;text-align:right;color:${util > 100 ? 'var(--danger)' : 'var(--text)'};">${Math.round(util)}%</span>
+    </div>`;
+  }).join('');
+
+  // ── Mode mix ──
+  const simAir = s.air_share_orders_pct || simData.air_share_orders_pct || 0;
+  const baseAir = b.air_share_orders_pct || baseData.air_share_orders_pct || (b.has_air ? b.air_share_orders_pct : 0) || 0;
+  const simRoad = Math.max(0, 100 - simAir);
+  const baseRoad = Math.max(0, 100 - baseAir);
+
+  // ── Render ──
+  panel.innerHTML = `
+    <!-- Scenario badge -->
+    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+      <span style="font-size:9px;font-weight:600;padding:2px 8px;border-radius:10px;background:var(--primary-lt);color:var(--primary);border:1px solid #BFDBFE;">${scenarioLabel}</span>
+      <span style="font-size:9px;color:var(--muted);">on</span>
+      <span style="font-size:9px;font-weight:600;padding:2px 8px;border-radius:10px;background:var(--bg);color:var(--text);border:1px solid var(--border);">${contextLabel}</span>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- Cost impact -->
+    <div>
+      <div class="section-title" style="margin-bottom:8px;">Cost Impact</div>
+      <div style="background:${costD > 0 ? 'var(--danger-lt)' : costD < 0 ? 'var(--success-lt)' : 'var(--bg)'}; border:1px solid ${costD > 0 ? '#FCA5A5' : costD < 0 ? '#86EFAC' : 'var(--border)'}; border-radius:6px; padding:12px;">
+        <div style="font-size:18px; font-weight:600;">${fmt(s.total_annual_cost)}</div>
+        <div style="font-size:12px; font-weight:600; color:${dColor(costD)}; margin-top:2px;">
+          ${dSign(costD)}${fmt(costD)} (${dSign(costPct)}${costPct.toFixed(1)}%)
+        </div>
+        <div style="font-size:10px;color:var(--muted);margin-top:4px;">Base: ${fmt(b.total_annual_cost)}</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:3px;margin-top:8px;">
+        <div style="display:flex;justify-content:space-between;font-size:10px;">
+          <span style="color:var(--muted);">Transport</span>
+          <span><span style="color:var(--muted);">${fmt(b.total_transport_cost || b.total_transport)} →</span> <b>${fmt(s.total_transport_cost || s.total_transport)}</b></span>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:10px;">
+          <span style="color:var(--muted);">Handling</span>
+          <span><span style="color:var(--muted);">${fmt(b.total_variable_cost || b.total_handling)} →</span> <b>${fmt(s.total_variable_cost || s.total_handling)}</b></span>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:10px;">
+          <span style="color:var(--muted);">Fixed</span>
+          <span><span style="color:var(--muted);">${fmt(b.total_fixed_cost || b.total_fixed)} →</span> <b>${fmt(s.total_fixed_cost || s.total_fixed)}</b></span>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:10px;border-top:1px solid var(--border);padding-top:3px;margin-top:2px;">
+          <span style="color:var(--muted);">Cost / Order</span>
+          <span style="font-weight:600;color:${dColor(cpoD)};">${fmt(cpoBase)} → ${fmt(cpoSim)}</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- Network status -->
+    <div>
+      <div class="section-title" style="margin-bottom:6px;">Network Status</div>
+      <div style="display:flex;gap:8px;margin-bottom:8px;">
+        <div style="flex:1;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:8px;text-align:center;">
+          <div style="font-size:16px;font-weight:600;">${simDcs.length}</div>
+          <div style="font-size:9px;color:var(--muted);">Facilities Open</div>
+          <div style="font-size:9px;color:${simDcs.length < baseDcs.length ? 'var(--danger)' : 'var(--muted)'};">${simDcs.length < baseDcs.length ? (baseDcs.length - simDcs.length) + ' closed' : simDcs.length > baseDcs.length ? '+' + (simDcs.length - baseDcs.length) + ' added' : 'no change'}</div>
+        </div>
+        <div style="flex:1;background:${maxUtil > 100 ? 'var(--danger-lt)' : maxUtil > 85 ? 'var(--warning-lt)' : 'var(--success-lt)'};border:1px solid ${maxUtil > 100 ? '#FCA5A5' : maxUtil > 85 ? '#FCD34D' : '#86EFAC'};border-radius:6px;padding:8px;text-align:center;">
+          <div style="font-size:16px;font-weight:600;color:${maxUtil > 100 ? 'var(--danger)' : maxUtil > 85 ? 'var(--warning)' : 'var(--success)'};">${Math.round(maxUtil)}%</div>
+          <div style="font-size:9px;color:var(--muted);">Peak Utilization</div>
+          ${overUtilDcs.length > 0 ? `<div style="font-size:9px;color:var(--danger);font-weight:600;">${overUtilDcs.length} overloaded</div>` : ''}
+        </div>
+      </div>
+      ${utilHTML}
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- Service level tiers -->
+    <div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+        <div class="section-title" style="margin:0;">Service Level</div>
+        <div style="display:flex;gap:4px;font-size:9px;color:var(--muted);">
+          <span>Base</span><span>→</span><span style="font-weight:600;">Sim</span><span>Δ</span>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:5px;">
+        ${slaTierHTML}
+      </div>
+      <div style="margin-top:8px;background:${slaDelta < 0 ? 'var(--danger-lt)' : 'var(--success-lt)'};border:1px solid ${slaDelta < 0 ? '#FCA5A5' : '#86EFAC'};border-radius:6px;padding:8px;text-align:center;">
+        <div style="font-size:14px;font-weight:600;color:${dColor(-slaDelta)};">${baseSla.toFixed(1)}% → ${simSla.toFixed(1)}%</div>
+        <div style="font-size:9px;color:var(--muted);">SLA at ${slaThresholdDays}d threshold</div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- Mode mix -->
+    <div>
+      <div class="section-title" style="margin-bottom:6px;">Mode Mix</div>
+      <div style="display:flex;justify-content:space-between;margin-bottom:3px;">
+        <span style="font-size:10px;color:var(--muted);">Road</span>
+        <span style="font-size:10px;color:var(--muted);">${baseRoad.toFixed(0)}% → <b>${simRoad.toFixed(0)}%</b></span>
+      </div>
+      <div style="height:5px;background:var(--border);border-radius:3px;overflow:hidden;display:flex;margin-bottom:6px;">
+        <div style="height:100%;background:#64748B;width:${simRoad}%;border-radius:3px 0 0 3px;"></div>
+        <div style="height:100%;background:#2563EB;width:${simAir}%;border-radius:0 3px 3px 0;"></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;">
+        <span style="font-size:10px;color:var(--muted);">Air</span>
+        <span style="font-size:10px;color:#2563EB;">${baseAir.toFixed(0)}% → <b>${simAir.toFixed(0)}%</b></span>
+      </div>
+    </div>
+  `;
+}
+
+// Map rendering
+function drawSimMap(simData, context) {
+  if (!simMap) return;
+
+  // 1. Clear the map
+  simMap.eachLayer(layer => {
+    if (layer instanceof L.Marker || layer instanceof L.Polyline || layer instanceof L.CircleMarker) {
+      simMap.removeLayer(layer);
+    }
+  });
+
+  const bounds = [];
+  const assignments = simData.zone_assignments || simData.zone_dc_rows || [];
+  const openDcs = simData.opened_dcs || simData.dcs || [];
+  const replenFlows = simData.replenishment_flows || [];
+
+  // Calculate maximums for sleek, dynamic line scaling
+  const maxOrders = assignments.length ? Math.max(...assignments.map(z => z.total_orders || z.orders_served || 1)) : 1;
+  const maxRep = replenFlows.length ? Math.max(...replenFlows.map(r => r.orders), 1) : 1;
+
+  // 2. Draw Replenishment Flows (CDC -> RDC)
+  replenFlows.forEach(r => {
+    const cLat = parseFloat(r.cdc_lat || r.cdc_latitude);
+    const cLon = parseFloat(r.cdc_lon || r.cdc_longitude);
+    const rLat = parseFloat(r.rdc_lat || r.rdc_latitude);
+    const rLon = parseFloat(r.rdc_lon || r.rdc_longitude);
+
+    if (!isNaN(cLat) && !isNaN(cLon) && !isNaN(rLat) && !isNaN(rLon)) {
+      const weight = 1.5 + (r.orders / maxRep) * 4;
+      L.polyline([[cLat, cLon], [rLat, rLon]], {
+        color: '#7C3AED', weight: weight, opacity: 0.55, dashArray: '8,6'
+      }).bindPopup(`<b>Replenishment: ${r.cdc} → ${r.rdc}</b><br>Orders: ${r.orders}`)
+        .addTo(simMap);
+    }
+  });
+
+  // 3. Draw Outbound Routes (Polylines)
+  assignments.forEach(row => {
+    const zLat = parseFloat(row.latitude || row.zone_lat || row.lat);
+    const zLon = parseFloat(row.longitude || row.zone_lon || row.lon);
+    const dcLat = parseFloat(row.dc_latitude || row.dc_lat);
+    const dcLon = parseFloat(row.dc_longitude || row.dc_lon);
+
+    if (!isNaN(zLat) && !isNaN(zLon) && !isNaN(dcLat) && !isNaN(dcLon)) {
+      const isAir = row.mode === 'air';
+      
+      // Dynamic weight scaling matching the sleek Base maps
+      const vol = row.total_orders || row.orders_served || 0;
+      const baseWeight = 1.5 + (vol / maxOrders) * 3.5; 
+      
+      const color = isAir ? '#2563EB' : '#64748B'; 
+      const weight = isAir ? baseWeight + 0.5 : baseWeight;
+      const opacity = row.within_sla === false ? 0.20 : (isAir ? 0.80 : 0.50);
+
+      L.polyline([[dcLat, dcLon], [zLat, zLon]], {
+        color: color, weight: weight, opacity: opacity
+      }).addTo(simMap);
+    }
+  });
+
+  // 4. Draw Customer Zones
+  const seenZones = new Set();
+  assignments.forEach(row => {
+    if (seenZones.has(row.zone)) return;
+    seenZones.add(row.zone);
+
+    const zLat = parseFloat(row.latitude || row.zone_lat || row.lat);
+    const zLon = parseFloat(row.longitude || row.zone_lon || row.lon);
+    
+    if (!isNaN(zLat) && !isNaN(zLon)) {
+      const orders = row.orders_served || row.total_orders || 0;
+      const r = Math.max(5, Math.min(15, Math.sqrt(orders) * 0.5));
+
+      L.circleMarker([zLat, zLon], {
+        radius: r, color: '#2563EB', fillColor: '#3B82F6', fillOpacity: 0.7, weight: 1.5
+      }).bindPopup(`<b>${row.zone}</b><br>Orders: ${orders.toLocaleString()}`)
+        .addTo(simMap);
+      bounds.push([zLat, zLon]);
+    }
+  });
+
+  // 5. Draw Open DCs using getHouseIcon!
+  openDcs.forEach(dc => {
+    const dLat = parseFloat(dc.latitude || dc.lat);
+    const dLon = parseFloat(dc.longitude || dc.lon);
+    
+    if (!isNaN(dLat) && !isNaN(dLon)) {
+      const type = (dc.node_type || dc.dc_type || 'DC').toLowerCase();
+      const isNew = dc.dc_type === 'candidate';
+      
+      let color = '#F59E0B'; // Existing RDC (Amber)
+      if (type === 'cdc' && !isNew) color = '#7C3AED'; // Existing CDC (Purple)
+      if (isNew) color = '#10B981'; // Any new DC (Green)
+      
+      const label = isNew ? `NEW ${type.toUpperCase()}` : type.toUpperCase();
+      
+      // Use your exact global SVG house icon function
+      const icon = getHouseIcon(color);
+
+      L.marker([dLat, dLon], { icon: icon, zIndexOffset: 500 })
+        .bindPopup(`<b>${dc.node_name}</b><br>Type: ${label}<br>Utilization: ${Math.round(dc.utilization_pct || 0)}%`)
+        .addTo(simMap);
+      bounds.push([dLat, dLon]);
+    }
+  });
+
+  // 6. Draw Closed DCs (The Red "X")
+  const scenario = document.getElementById('sim-scenario-select').value;
+  if (scenario === 'shutdown') {
+    const toggles = document.querySelectorAll('.sim-dc-toggle');
+    
+    let baseData = null;
+    if (context === 'baseline') baseData = baselineResult;
+    else if (context === 'optimized') baseData = ofResult;
+    else if (context === 'network') baseData = ndResult;
+
+    const allBaseDcs = baseData ? (baseData.dcs || baseData.opened_dcs || []) : [];
+
+    toggles.forEach(t => {
+      if (!t.checked) {
+        const closedDc = allBaseDcs.find(d => d.node_name === t.dataset.dc);
+        if (closedDc) {
+          const dLat = parseFloat(closedDc.latitude || closedDc.lat);
+          const dLon = parseFloat(closedDc.longitude || closedDc.lon);
+          
+          if (!isNaN(dLat) && !isNaN(dLon)) {
+            const icon = L.divIcon({
+              className: 'closed-dc-icon',
+              html: `<div style="background:#EF4444;color:#fff;width:24px;height:24px;border:2px solid #fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:bold;box-shadow:0 0 6px rgba(0,0,0,0.5);">✕</div>`,
+              iconSize: [24, 24], iconAnchor: [12, 12]
+            });
+            L.marker([dLat, dLon], { icon: icon, zIndexOffset: 1000 })
+              .bindPopup(`<b>${closedDc.node_name}</b><br>Status: CLOSED (Simulated)`)
+              .addTo(simMap);
+            bounds.push([dLat, dLon]);
+          }
+        }
+      }
+    });
+  }
+
+  // 7. Frame the map nicely around the active data
+  if (bounds.length > 0) {
+    simMap.fitBounds(bounds, { padding: [40, 40] });
+  }
+
+  // Prevent the Leaflet Hidden Canvas Collapse
+  setTimeout(() => {
+    simMap.invalidateSize();
+  }, 150);
+}
+
+</script>
+</body>
+</html>

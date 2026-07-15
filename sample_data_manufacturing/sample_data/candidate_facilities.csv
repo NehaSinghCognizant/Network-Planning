@@ -1,0 +1,6 @@
+node_name,latitude,longitude,throughput_capacity_daily,fixed_cost_annual,variable_cost_per_unit,opening_cost,max_storage_m3,node_type
+Cand_Supplier_Genoa_IT,44.406,8.946,700,820000,3.6,2400000,7000,cdc
+Cand_Mfg_Leipzig_DE,51.34,12.375,260,1050000,11.0,3200000,2600,rdc
+Cand_Mfg_Wroclaw_PL,51.11,17.039,240,780000,9.0,2600000,2400,rdc
+Cand_Mfg_Bologna_IT,44.494,11.343,250,1020000,13.0,3000000,2500,rdc
+Cand_Mfg_Valencia_ES,39.47,-0.376,220,920000,10.5,2800000,2200,rdc
